@@ -311,6 +311,40 @@ object Destinations {
         )
     }
 
+    /** 미리보기·안내 문구에 쓰는 기준 라벨 (제자리 정리면 "원래 폴더 안") */
+    fun previewBaseLabel(choice: DestinationChoice?): String = when {
+        choice == null -> ""
+        choice.kind == KIND_INPLACE -> "원래 폴더 안"
+        else -> choice.label
+    }
+
+    /** "만들 폴더 이름"까지 반영한 실제 저장 위치 라벨 (예: "USB 드라이브 › 정리됨 › 2026_정리") */
+    fun effectiveLabel(choice: DestinationChoice?, customName: String?): String {
+        if (choice == null) return "저장 위치"
+        val name = sanitizeFolderName(customName)
+        if (name.isEmpty()) return choice.label
+        return when (choice.kind) {
+            KIND_INPLACE -> "원래 폴더 안 › $name"
+            else -> "${choice.label} › $name"
+        }
+    }
+
+    /** "만들 폴더 이름"까지 반영한 실제 File 목적지 (폴더가 없으면 아직 존재하지 않는 File) */
+    fun effectiveFilePath(choice: DestinationChoice?, customName: String?): File? {
+        if (choice == null || choice.kind != KIND_FILE) return null
+        val base = filePathOf(choice) ?: return null
+        val name = sanitizeFolderName(customName)
+        return if (name.isEmpty()) base else File(base, name)
+    }
+
+    /** "만들 폴더 이름"까지 합친 SAF 목적지 하위 폴더 (예: "정리됨/2026_정리") */
+    fun effectiveSafSubDir(choice: DestinationChoice?, customName: String?): String? {
+        if (choice == null || choice.kind != KIND_SAF) return null
+        val name = sanitizeFolderName(customName)
+        val combined = StorageLabels.joinRelDir(choice.subDir, name)
+        return combined.takeIf { it.isNotEmpty() }
+    }
+
     fun same(a: DestinationChoice?, b: DestinationChoice?): Boolean {
         if (a == null || b == null) return false
         return a.kind == b.kind &&

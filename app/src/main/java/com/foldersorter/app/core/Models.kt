@@ -77,6 +77,42 @@ data class ScanResult(
     val fat32Count: Int get() = fat32Files.size
 }
 
+/** Tab 1 에서 직접 추가한 정리 대상(원본) 폴더 하나 — 일반 File 경로 또는 SAF 트리 */
+data class CustomSourceFolder(
+    val key: String,          // "file:<절대경로>" | "saf:<treeUri>"
+    val sourceKind: String,   // "file" | "saf"
+    val location: String,     // 절대 경로 또는 SAF tree URI 문자열
+    val label: String         // 화면용 한국어 라벨 (예: "내장 저장공간 › DCIM/Camera")
+)
+
+/** 직접 추가한 대상 폴더 만들기 · 키 규칙 (순수 Kotlin) */
+object CustomSources {
+    const val KIND_FILE = "file"
+    const val KIND_SAF = "saf"
+
+    fun keyOf(kind: String, location: String): String =
+        if (kind == KIND_SAF) "saf:${location.trim()}"
+        else "file:${java.io.File(location).absoluteFile.normalize().path}"
+
+    fun fileSource(dir: java.io.File, drives: List<StorageDrive> = emptyList()): CustomSourceFolder {
+        val path = dir.absoluteFile.normalize().path
+        return CustomSourceFolder(
+            key = keyOf(KIND_FILE, path),
+            sourceKind = KIND_FILE,
+            location = path,
+            label = StorageLabels.filePathLabel(path, drives)
+        )
+    }
+
+    fun safSource(treeUri: String, drives: List<StorageDrive> = emptyList()): CustomSourceFolder =
+        CustomSourceFolder(
+            key = keyOf(KIND_SAF, treeUri),
+            sourceKind = KIND_SAF,
+            location = treeUri.trim(),
+            label = TreeUriInfo.friendlyLabel(treeUri.trim(), drives)
+        )
+}
+
 /** 폴더 정리 미리보기 결과 */
 data class SortMove(
     val src: String,
@@ -108,12 +144,18 @@ data class SortPreview(
     val skippedTotal: Int = 0,
     val destTreeUri: String? = null,
     val destLabel: String? = null,
-    val destRootPath: String? = null
+    val destRootPath: String? = null,
+    val destSubDir: String? = null,        // SAF 목적지 하위 폴더 (정리됨/만들 폴더 이름)
+    val customFolderName: String? = null,  // 다듬은 "만들 폴더 이름" (비어 있으면 null)
+    val hasSafSource: Boolean = false,     // 직접 추가한 SAF 대상 폴더가 하나라도 있는지
+    val safDestTrees: Map<String, String> = emptyMap() // target.key -> SAF 목적지 tree URI
 ) {
     /** 외장하드(SAF)로 복사+검증하는 모드인지 */
     val isSafDest: Boolean get() = destTreeUri != null
     /** 원래 폴더별로 정리(제자리 정리)인지 */
-    val isInPlace: Boolean get() = destTreeUri == null && destRootPath == null
+    val isInPlace: Boolean get() = destTreeUri == null && destRootPath == null && !hasSafSource
+    /** 복사+SHA-256 검증(SAF) 실행 경로를 타는지 (SAF 목적지 또는 SAF 대상 폴더 포함) */
+    val usesSafCopy: Boolean get() = destTreeUri != null || hasSafSource
 }
 
 /** 선택 복사에서 펼친 파일 하나 */

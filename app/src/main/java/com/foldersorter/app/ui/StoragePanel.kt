@@ -2,8 +2,13 @@ package com.foldersorter.app.ui
 
 import android.content.Context
 import android.graphics.Typeface
+import android.text.Editable
+import android.text.InputType
+import android.text.TextUtils
+import android.text.TextWatcher
 import android.view.View
 import android.view.ViewGroup
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.content.ContextCompat
@@ -21,6 +26,7 @@ import com.foldersorter.app.core.StorageMath
 import com.foldersorter.app.core.StorageVolumeHelper
 import com.foldersorter.app.core.TreeUriInfo
 import com.foldersorter.app.core.UsbDiagnostics
+import com.foldersorter.app.core.sanitizeFolderName
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
@@ -31,6 +37,8 @@ import java.io.File
  * - 감지된 저장소(내장 · SD카드 · USB 외장하드)를 남은 용량과 함께 보여 줍니다.
  * - 외장하드를 터치하면 SAF 권한을 한 번에 연결하고 저장 위치로 고릅니다.
  * - 외장하드가 안 보이면 NTFS/exFAT · 전원 · OTG 도움말을 펼쳐 보여 줍니다.
+ * - v1.2.0: 빠른 선택 바로 아래에 "만들 폴더 이름 (선택)" 입력칸과
+ *   실시간 "저장 위치 미리보기" 한 줄을 보여 줍니다. (탭마다 따로 기억)
  */
 class StoragePanel(
     private val fragment: Fragment,
@@ -46,13 +54,22 @@ class StoragePanel(
     private val onTapExternal: (StorageDrive) -> Unit,
     private val onPickFile: () -> Unit,
     private val onPickSaf: (StorageDrive?) -> Unit,
-    private val emptyCurrentText: String = "아직 저장 위치를 고르지 않았어요."
+    private val emptyCurrentText: String = "아직 저장 위치를 고르지 않았어요.",
+    private val customNameProvider: () -> String = { "" },
+    private val onCustomNameChanged: (String) -> Unit = {},
+    private val previewProvider: (String) -> String = { "" }
 ) {
     data class QuickPreset(val label: String, val selected: Boolean, val onClick: () -> Unit)
 
     private var helpExpanded = false
     private var lastLevel: String? = null
     private var drives: List<StorageDrive> = emptyList()
+
+    // 입력칸은 한 번만 만들어 재사용합니다(새로 그려도 글자·커서 유지)
+    private var customSection: LinearLayout? = null
+    private var customEdit: EditText? = null
+    private var customPreview: TextView? = null
+    private var customWarn: TextView? = null
 
     fun refresh() {
         val ctx = fragment.context ?: return
@@ -79,6 +96,10 @@ class StoragePanel(
         saved: List<SafPrefs.SavedTree>,
         persisted: Set<String>
     ) {
+        val hadFocus = customEdit?.hasFocus() == true
+        val selStart = customEdit?.selectionStart ?: 0
+        val selEnd = customEdit?.selectionEnd ?: 0
+
         host.removeAllViews()
         val cur = currentProvider()
 
@@ -169,6 +190,9 @@ class StoragePanel(
             host.addView(group)
         }
 
+        // 만들 폴더 이름 (선택) + 실시간 저장 위치 미리보기
+        host.addView(customNameSection(ctx))
+
         // 버튼 1행: 폴더 직접 선택
         val row1 = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -193,6 +217,131 @@ class StoragePanel(
         host.addView(row2)
 
         if (helpExpanded) host.addView(helpBox(ctx, diag))
+
+        if (hadFocus && customEdit != null) {
+            val edit = customEdit!!
+            edit.requestFocus()
+            val len = edit.text?.length ?: 0
+            edit.setSelection(selStart.coerceIn(0, len), selEnd.coerceIn(0, len))
+        }
+    }
+
+    // ------------------------------------------------------------------
+    //  만들 폴더 이름 (선택) + 미리보기
+    // ------------------------------------------------------------------
+
+    private fun customNameSection(ctx: Context): View {
+        var sec = customSection
+        if (sec == null) {
+            sec = LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = lp(ctx, top = 8, bottom = 4)
+            }
+            sec.addView(TextView(ctx).apply {
+                text = "만들 폴더 이름 (선택)"
+                textSize = 13f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(ContextCompat.getColor(ctx, R.color.on_surface))
+                setPadding(0, 0, 0, ctx.dp(4))
+            })
+            val edit = EditText(ctx).apply {
+                hint = "예: 정리됨, 2026_백업 (비우면 선택한 폴더에 바로 저장)"
+                textSize = 14.5f
+                isSingleLine = true
+                inputType = InputType.TYPE_CLASS_TEXT
+                importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
+                minHeight = ctx.dp(48)
+                setPadding(ctx.dp(10), ctx.dp(6), ctx.dp(10), ctx.dp(6))
+                setBackgroundResource(R.drawable.bg_row)
+                setText(customNameProvider())
+                layoutParams = lp(ctx, bottom = 4)
+            }
+            val preview = TextView(ctx).apply {
+                textSize = 12.5f
+                setTextColor(ContextCompat.getColor(ctx, R.color.primary))
+                setTypeface(null, Typeface.BOLD)
+                isSingleLine = true
+                ellipsize = TextUtils.TruncateAt.MIDDLE
+            }
+            val warn = TextView(ctx).apply {
+                textSize = 11.5f
+                setTextColor(ContextCompat.getColor(ctx, R.color.warn))
+                isSingleLine = true
+                visibility = View.GONE
+                setPadding(0, ctx.dp(2), 0, 0)
+            }
+            val noteView = TextView(ctx).apply {
+                text = "비우면 고른 저장 위치에 바로 저장해요. 이름을 넣으면 그 이름의 폴더를 새로 만들어 그 안에 정리해요. (없으면 자동으로 만들어요)"
+                textSize = 11.5f
+                setTextColor(ContextCompat.getColor(ctx, R.color.muted))
+                setLineSpacing(0f, 1.1f)
+                setPadding(0, ctx.dp(3), 0, 0)
+            }
+
+            fun updatePreview(raw: String) {
+                preview.text = previewProvider(raw)
+                val clean = sanitizeFolderName(raw)
+                if (raw.isNotBlank() && clean != raw.trim()) {
+                    warn.visibility = View.VISIBLE
+                    warn.text = if (clean.isEmpty()) {
+                        "폴더 이름으로 쓸 수 없는 글자뿐이라 하위 폴더를 만들지 않아요 (바로 저장)"
+                    } else {
+                        "쓸 수 없는 문자( / \\ : * ? \" < > | .. )는 자동으로 바꿔요 → '$clean'"
+                    }
+                } else {
+                    warn.visibility = View.GONE
+                }
+            }
+
+            edit.addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+                override fun afterTextChanged(s: Editable?) {
+                    val raw = s?.toString() ?: ""
+                    updatePreview(raw)
+                    onCustomNameChanged(raw)
+                }
+            })
+            edit.setOnFocusChangeListener { _, hasFocus ->
+                if (!hasFocus) {
+                    val raw = edit.text?.toString() ?: ""
+                    val clean = sanitizeFolderName(raw)
+                    if (clean != raw) {
+                        edit.setText(clean)
+                        edit.setSelection(clean.length)
+                    }
+                }
+            }
+
+            sec.addView(edit)
+            sec.addView(preview)
+            sec.addView(warn)
+            sec.addView(noteView)
+
+            customSection = sec
+            customEdit = edit
+            customPreview = preview
+            customWarn = warn
+            updatePreview(edit.text?.toString() ?: "")
+        } else {
+            // 새로 그릴 때 미리보기만 최신 저장 위치로 다시 계산
+            customPreview?.text = previewProvider(customEdit?.text?.toString() ?: customNameProvider())
+            val raw = customEdit?.text?.toString() ?: ""
+            val clean = sanitizeFolderName(raw)
+            if (customWarn != null) {
+                if (raw.isNotBlank() && clean != raw.trim()) {
+                    customWarn?.visibility = View.VISIBLE
+                    customWarn?.text = if (clean.isEmpty()) {
+                        "폴더 이름으로 쓸 수 없는 글자뿐이라 하위 폴더를 만들지 않아요 (바로 저장)"
+                    } else {
+                        "쓸 수 없는 문자( / \\ : * ? \" < > | .. )는 자동으로 바꿔요 → '$clean'"
+                    }
+                } else {
+                    customWarn?.visibility = View.GONE
+                }
+            }
+        }
+        return sec
     }
 
     private fun currentHint(cur: DestinationChoice?): String {

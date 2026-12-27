@@ -19,7 +19,7 @@
                 style="@style/CardTitle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="어디에 있는 영상·사진을 정리할까요?" />
+                android:text="1. 어디에 있는 영상·사진을 정리할까요?" />
 
             <RadioGroup
                 android:id="@+id/sourceModeGroup"
@@ -40,69 +40,73 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:minHeight="48dp"
-                    android:text="직접 폴더 지정 (USB · 특정 폴더)"
+                    android:text="직접 폴더 지정 (내장)"
+                    android:textSize="14.5sp" />
+
+                <RadioButton
+                    android:id="@+id/rbSafSource"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:text="SAF / 외장하드 폴더"
                     android:textSize="14.5sp" />
             </RadioGroup>
 
-            <LinearLayout
-                android:id="@+id/customSourceBox"
+            <TextView
+                android:id="@+id/sourcePathText"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:visibility="gone">
+                android:layout_marginTop="4dp"
+                android:text="정리할 폴더: 휴대폰 전체 (DCIM · Movies · Download · Pictures)"
+                android:textSize="13sp"
+                android:textStyle="bold" />
 
-                <TextView
-                    android:id="@+id/sourcePathText"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="선택된 폴더: (아직 고르지 않음)"
-                    android:textSize="13sp"
-                    android:textStyle="bold" />
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:orientation="horizontal">
-
-                    <Button
-                        android:id="@+id/btnPickSource"
-                        style="@style/Widget.Material3.Button.OutlinedButton"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:minHeight="50dp"
-                        android:text="📁 폴더 선택"
-                        android:textSize="13.5sp" />
-
-                    <Button
-                        android:id="@+id/btnPickSourceSaf"
-                        style="@style/Widget.Material3.Button.OutlinedButton"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="8dp"
-                        android:layout_weight="1"
-                        android:minHeight="50dp"
-                        android:text="🔌 SAF로 고르기"
-                        android:textSize="13.5sp" />
-                </LinearLayout>
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:orientation="horizontal">
 
                 <Button
-                    android:id="@+id/btnSourceUsbPending"
-                    style="@style/Widget.Material3.Button.TextButton"
-                    android:layout_width="match_parent"
+                    android:id="@+id/btnPickSource"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:minHeight="46dp"
-                    android:text="Movies/USB백업대기 선택"
-                    android:textSize="13sp" />
+                    android:layout_weight="1"
+                    android:minHeight="50dp"
+                    android:paddingStart="4dp"
+                    android:paddingEnd="4dp"
+                    android:text="📁 내장 폴더 선택"
+                    android:textSize="12.5sp" />
 
-                <TextView
-                    style="@style/SmallNote"
-                    android:layout_width="match_parent"
+                <Button
+                    android:id="@+id/btnPickSourceSaf"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:text="USB OTG 드라이브는 [SAF로 고르기]로 고르면 더 확실해요. SAF 원본은 복사(이동 불가)로만 정리해요." />
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:minHeight="50dp"
+                    android:paddingStart="4dp"
+                    android:paddingEnd="4dp"
+                    android:text="🔌 SAF / 외장하드 폴더"
+                    android:textSize="12sp" />
             </LinearLayout>
+
+            <Button
+                android:id="@+id/btnSourceUsbPending"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="46dp"
+                android:text="Movies/USB백업대기 선택"
+                android:textSize="13sp" />
+
+            <TextView
+                style="@style/SmallNote"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="고른 원본 폴더는 앱을 다시 열어도 그대로 기억해요. USB OTG 드라이브는 [🔌 SAF / 외장하드 폴더]로 고르면 더 확실해요. SAF 원본은 복사(이동 불가)로만 정리해요." />
         </LinearLayout>
 
         <!-- 2. 대상 -->

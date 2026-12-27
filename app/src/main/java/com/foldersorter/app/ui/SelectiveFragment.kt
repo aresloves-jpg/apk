@@ -15,6 +15,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.foldersorter.app.R
+import com.foldersorter.app.core.CustomNamePrefs
 import com.foldersorter.app.core.DestinationChoice
 import com.foldersorter.app.core.Destinations
 import com.foldersorter.app.core.Fat32
@@ -24,6 +25,7 @@ import com.foldersorter.app.core.JobCenter
 import com.foldersorter.app.core.LogStore
 import com.foldersorter.app.core.MediaTypes
 import com.foldersorter.app.core.Names
+import com.foldersorter.app.core.PREVIEW_MODE_SELECTIVE
 import com.foldersorter.app.core.SafOps
 import com.foldersorter.app.core.SafPrefs
 import com.foldersorter.app.core.SelectedEntry
@@ -36,6 +38,8 @@ import com.foldersorter.app.core.StorageEvents
 import com.foldersorter.app.core.StorageMath
 import com.foldersorter.app.core.StorageUtil
 import com.foldersorter.app.core.StorageVolumeHelper
+import com.foldersorter.app.core.destinationPreviewText
+import com.foldersorter.app.core.sanitizeFolderName
 import com.foldersorter.app.databinding.FragmentSelectiveBinding
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.Dispatchers
@@ -67,6 +71,7 @@ class SelectiveFragment : Fragment() {
     private var selDest: DestinationChoice? = null
     private var storagePanel: StoragePanel? = null
     private var pendingSafDrive: StorageDrive? = null
+    private var customFolderName: String = ""
 
     private val selection = LinkedHashMap<String, SelItem>()
     private var currentRows: List<SelectiveRow> = emptyList()
@@ -113,6 +118,7 @@ class SelectiveFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
         baseDir = StorageUtil.primaryRoot()
         logDir = LogStore.logDir(requireContext())
+        customFolderName = CustomNamePrefs.get(requireContext(), CustomNamePrefs.KEY_SELECTIVE)
 
         val adapter = SelectiveAdapter(
             onToggle = { row, checked -> onRowToggle(row, checked) },
@@ -156,7 +162,10 @@ class SelectiveFragment : Fragment() {
             onTapExternal = { drive -> onExternalDriveTap(drive) },
             onPickFile = { pickDestFile() },
             onPickSaf = { drive -> launchSafPicker(drive) },
-            emptyCurrentText = "아직 저장 위치를 고르지 않았어요. USB·외장하드를 고르세요."
+            emptyCurrentText = "아직 저장 위치를 고르지 않았어요. USB·외장하드를 고르세요.",
+            customNameProvider = { customFolderName },
+            onCustomNameChanged = { raw -> onCustomFolderNameChanged(raw) },
+            previewProvider = { raw -> buildDestPreview(raw) }
         )
 
         viewLifecycleOwner.lifecycleScope.launch {
@@ -479,6 +488,16 @@ class SelectiveFragment : Fragment() {
         updateDestUi()
     }
 
+    private fun buildDestPreview(raw: String): String {
+        val d = selDest ?: return "저장 위치 미리보기: 저장 위치를 먼저 골라 주세요"
+        return destinationPreviewText(Destinations.previewBaseLabel(d), raw, PREVIEW_MODE_SELECTIVE)
+    }
+
+    private fun onCustomFolderNameChanged(raw: String) {
+        customFolderName = raw
+        context?.let { CustomNamePrefs.set(it, CustomNamePrefs.KEY_SELECTIVE, raw) }
+    }
+
     private fun pickDestFile() {
         val start = selDest?.let { Destinations.filePathOf(it) } ?: baseDir
         FolderPicker.show(requireContext(), start, "저장 위치 선택") { dir ->
@@ -549,6 +568,10 @@ class SelectiveFragment : Fragment() {
         if (dPath != null && (dPath == logDir.absolutePath || Names.isWithin(dPath, logDir.absolutePath))) {
             return "기록(로그) 폴더에는 저장할 수 없어요. 다른 폴더를 골라 주세요."
         }
+        val effPath = Destinations.effectiveFilePath(d, customFolderName)?.absolutePath
+        if (effPath != null && (effPath == logDir.absolutePath || Names.isWithin(effPath, logDir.absolutePath))) {
+            return "기록(로그) 폴더에는 저장할 수 없어요. 다른 폴더를 골라 주세요."
+        }
         return null
     }
 
@@ -593,9 +616,9 @@ class SelectiveFragment : Fragment() {
         val opts = SelectiveOptions(
             sourceRootPath = fileRoot?.absolutePath,
             sourceRootTreeUri = safRootTreeUri,
-            destPath = if (d.kind == Destinations.KIND_FILE) d.path else null,
+            destPath = if (d.kind == Destinations.KIND_FILE) Destinations.effectiveFilePath(d, customFolderName)?.absolutePath else null,
             destTreeUri = if (d.kind == Destinations.KIND_SAF) d.treeUri else null,
-            destLabel = d.label,
+            destLabel = Destinations.effectiveLabel(d, customFolderName),
             deleteOriginal = deleteOriginal,
             removeEmptyDirs = removeEmpty,
             selections = selection.values.map { item ->
@@ -610,7 +633,7 @@ class SelectiveFragment : Fragment() {
                     docUri = item.doc?.uri?.toString()
                 )
             },
-            destSubDir = if (d.kind == Destinations.KIND_SAF) d.subDir else null
+            destSubDir = if (d.kind == Destinations.KIND_SAF) Destinations.effectiveSafSubDir(d, customFolderName) else null
         )
         val b = _binding ?: return
         b.btnSelCopy.isEnabled = false

@@ -95,6 +95,74 @@
                     android:text="일 이상 된 것"
                     android:textSize="14sp" />
             </LinearLayout>
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginTop="10dp"
+                android:layout_marginBottom="4dp"
+                android:background="#DCE8D8" />
+
+            <TextView
+                style="@style/SmallBold"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="대상 폴더 직접 추가" />
+
+            <TextView
+                style="@style/SmallNote"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="위 목록 외에 내가 고른 폴더도 정리 대상으로 추가할 수 있어요. 추가한 폴더의 바로 아래 파일만 종류별 폴더로 정리해요(하위 폴더는 건너뜀)." />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnAddTargetInternal"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:minHeight="48dp"
+                    android:paddingStart="4dp"
+                    android:paddingEnd="4dp"
+                    android:text="📁 내장 폴더 추가"
+                    android:textSize="12.5sp" />
+
+                <Button
+                    android:id="@+id/btnAddTargetSaf"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:layout_weight="1"
+                    android:minHeight="48dp"
+                    android:paddingStart="4dp"
+                    android:paddingEnd="4dp"
+                    android:text="🔌 외장하드/SAF 폴더 추가"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <com.google.android.material.chip.ChipGroup
+                android:id="@+id/customTargetChips"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp" />
+
+            <TextView
+                android:id="@+id/customTargetEmpty"
+                style="@style/SmallNote"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="아직 추가한 대상 폴더가 없어요. 위 버튼으로 폴더를 추가하면 함께 정리해요."
+                android:visibility="gone" />
         </LinearLayout>
 
         <!-- 저장 위치 (StoragePanel 이 감지된 저장소 · 외장하드 · 도움말을 그립니다) -->

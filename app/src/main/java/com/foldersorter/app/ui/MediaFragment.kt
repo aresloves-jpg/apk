@@ -13,6 +13,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.foldersorter.app.R
+import com.foldersorter.app.core.CustomNamePrefs
 import com.foldersorter.app.core.DestinationChoice
 import com.foldersorter.app.core.Destinations
 import com.foldersorter.app.core.Fat32
@@ -22,15 +23,22 @@ import com.foldersorter.app.core.JobCenter
 import com.foldersorter.app.core.LogStore
 import com.foldersorter.app.core.MediaScanner
 import com.foldersorter.app.core.MediaSorter
+import com.foldersorter.app.core.MediaSourcePrefs
+import com.foldersorter.app.core.PREVIEW_MODE_MEDIA
 import com.foldersorter.app.core.SafOps
 import com.foldersorter.app.core.SafPrefs
 import com.foldersorter.app.core.ScanResult
 import com.foldersorter.app.core.StorageDrive
 import com.foldersorter.app.core.StorageEvents
+import com.foldersorter.app.core.StorageLabels
 import com.foldersorter.app.core.StorageMath
 import com.foldersorter.app.core.StorageUtil
 import com.foldersorter.app.core.StorageVolumeHelper
+import com.foldersorter.app.core.TreeUriInfo
 import com.foldersorter.app.core.VideoOptions
+import com.foldersorter.app.core.destinationPreviewText
+import com.foldersorter.app.core.mediaGroupExample
+import com.foldersorter.app.core.sanitizeFolderName
 import com.foldersorter.app.databinding.FragmentMediaBinding
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.Dispatchers
@@ -61,6 +69,9 @@ class MediaFragment : Fragment() {
     private var groupBy = Grouping.GROUP_DEFAULT
     private var transferMode = "move"
 
+    // v1.2.0: 만들 폴더 이름 (탭마다 따로 기억)
+    private var customFolderName = ""
+
     private var lastScan: ScanResult? = null
     private var lastScanKey: String? = null
     private var jobBinder: JobPanelBinder? = null
@@ -68,11 +79,19 @@ class MediaFragment : Fragment() {
     private val safSourcePicker = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null && isAdded) {
             val ctx = requireContext()
-            SafOps.persistPermission(ctx, uri)
+            val saved = SafPrefs.remember(ctx, uri)
+            if (saved == null) {
+                ctx.toast("폴더 권한을 저장하지 못했어요. 다시 시도해 주세요.")
+                return@registerForActivityResult
+            }
             sourceRefType = RefType.SAF
-            sourceTreeUri = uri.toString()
-            sourceDisplayName = SafOps.treeDisplayName(ctx, uri)
-            binding.rbCustomSource.isChecked = true
+            sourcePath = null
+            sourceTreeUri = saved.uri
+            sourceDisplayName = TreeUriInfo.friendlyLabel(saved.uri, scanDrives())
+            persistSource()
+            if (binding.sourceModeGroup.checkedRadioButtonId != R.id.rbSafSource) {
+                binding.sourceModeGroup.check(R.id.rbSafSource)
+            }
             updateSourceUi()
             updateModeUi()
             updateDestUi()
@@ -128,9 +147,12 @@ class MediaFragment : Fragment() {
         minMb = 0
         groupBy = Grouping.GROUP_DEFAULT
         transferMode = "move"
+        customFolderName = CustomNamePrefs.get(requireContext(), CustomNamePrefs.KEY_MEDIA)
+        restoreSourceSelection()
+        if (dest?.preset == Destinations.PRESET_ORGANIZED) dest = organizedDestChoice()
         initializing = false
 
-        binding.sourceModeGroup.setOnCheckedChangeListener { _, _ -> onSourceModeChanged() }
+        binding.sourceModeGroup.setOnCheckedChangeListener { _, id -> onSourceModeChanged(id) }
         binding.transferModeGroup.setOnCheckedChangeListener { _, id -> onTransferModeChanged(id) }
 
         binding.minSizeChips.setOnCheckedStateChangeListener { _, ids ->
@@ -165,18 +187,7 @@ class MediaFragment : Fragment() {
         binding.chkDeleteOriginal.setOnCheckedChangeListener { _, _ -> if (!initializing) invalidatePreview() }
 
         binding.btnPickSource.setOnClickListener {
-            val start = sourcePath?.let { File(it) } ?: baseDir
-            FolderPicker.show(requireContext(), start, "정리할 폴더 선택") { dir ->
-                sourceRefType = RefType.FILE
-                sourcePath = dir.absolutePath
-                sourceTreeUri = null
-                sourceDisplayName = dir.name
-                binding.rbCustomSource.isChecked = true
-                updateSourceUi()
-                updateModeUi()
-                updateDestUi()
-                invalidatePreview()
-            }
+            pickSourceFile()
         }
         binding.btnPickSourceSaf.setOnClickListener { safSourcePicker.launch(null) }
         binding.btnSourceUsbPending.setOnClickListener {
@@ -185,7 +196,10 @@ class MediaFragment : Fragment() {
             sourcePath = pending.absolutePath
             sourceTreeUri = null
             sourceDisplayName = pending.name
-            binding.rbCustomSource.isChecked = true
+            persistSource()
+            if (binding.sourceModeGroup.checkedRadioButtonId != R.id.rbCustomSource) {
+                binding.sourceModeGroup.check(R.id.rbCustomSource)
+            }
             updateSourceUi()
             updateModeUi()
             updateDestUi()
@@ -195,7 +209,7 @@ class MediaFragment : Fragment() {
         binding.btnVideoPreview.setOnClickListener { runPreview() }
         binding.btnVideoRun.setOnClickListener { confirmRun() }
 
-        // 저장 위치 선택 카드 (감지된 저장소 · 외장하드 한 번에 연결 · 도움말)
+        // 저장 위치 선택 카드 (감지된 저장소 · 외장하드 한 번에 연결 · 만들 폴더 이름 · 도움말)
         storagePanel = StoragePanel(
             fragment = this,
             host = binding.storagePanelHost,
@@ -206,7 +220,10 @@ class MediaFragment : Fragment() {
             onTapExternal = { drive -> onExternalDriveTap(drive) },
             onPickFile = { pickDestFile() },
             onPickSaf = { drive -> launchSafPicker(drive) },
-            emptyCurrentText = "아직 저장 위치를 고르지 않았어요."
+            emptyCurrentText = "아직 저장 위치를 고르지 않았어요.",
+            customNameProvider = { customFolderName },
+            onCustomNameChanged = { raw -> onCustomFolderNameChanged(raw) },
+            previewProvider = { raw -> buildDestPreview(raw) }
         )
 
         // 외장하드 꽂힘/뺌 · 다른 탭의 [외장하드 다시 찾기] 때마다 새로 그립니다.
@@ -335,8 +352,84 @@ class MediaFragment : Fragment() {
 
     private fun currentSourceMode(): String {
         val b = _binding ?: return "phone"
-        if (b.sourceModeGroup.checkedRadioButtonId == R.id.rbPhone) return "phone"
-        return if (sourceRefType == RefType.SAF) "root_saf" else "root_file"
+        return when (b.sourceModeGroup.checkedRadioButtonId) {
+            R.id.rbCustomSource -> "root_file"
+            R.id.rbSafSource -> "root_saf"
+            else -> "phone"
+        }
+    }
+
+    /** 앱을 다시 열어도 고른 원본 폴더를 그대로 되살립니다. */
+    private fun restoreSourceSelection() {
+        val ctx = context ?: return
+        val saved = MediaSourcePrefs.load(ctx)
+        when (saved.type) {
+            MediaSourcePrefs.TYPE_FILE -> {
+                val p = saved.path
+                if (p != null && File(p).isDirectory) {
+                    sourceRefType = RefType.FILE
+                    sourcePath = p
+                    sourceTreeUri = null
+                    sourceDisplayName = saved.name ?: File(p).name
+                    binding.sourceModeGroup.check(R.id.rbCustomSource)
+                }
+            }
+            MediaSourcePrefs.TYPE_SAF -> {
+                val t = saved.treeUri
+                if (t != null && SafPrefs.hasPersisted(ctx, t)) {
+                    sourceRefType = RefType.SAF
+                    sourcePath = null
+                    sourceTreeUri = t
+                    sourceDisplayName = saved.name ?: TreeUriInfo.friendlyLabel(t, scanDrives())
+                    binding.sourceModeGroup.check(R.id.rbSafSource)
+                }
+            }
+        }
+    }
+
+    private fun persistSource() {
+        val ctx = context ?: return
+        when (currentSourceMode()) {
+            "root_file" -> MediaSourcePrefs.save(ctx, MediaSourcePrefs.TYPE_FILE, sourcePath, null, sourceDisplayName)
+            "root_saf" -> MediaSourcePrefs.save(ctx, MediaSourcePrefs.TYPE_SAF, null, sourceTreeUri, sourceDisplayName)
+            else -> MediaSourcePrefs.save(ctx, MediaSourcePrefs.TYPE_PHONE, null, null, null)
+        }
+    }
+
+    private fun pickSourceFile() {
+        val start = sourcePath?.let { File(it) } ?: baseDir
+        FolderPicker.show(requireContext(), start, "정리할 폴더 선택") { dir ->
+            sourceRefType = RefType.FILE
+            sourcePath = dir.absolutePath
+            sourceTreeUri = null
+            sourceDisplayName = dir.name
+            persistSource()
+            if (binding.sourceModeGroup.checkedRadioButtonId != R.id.rbCustomSource) {
+                binding.sourceModeGroup.check(R.id.rbCustomSource)
+            }
+            updateSourceUi()
+            updateModeUi()
+            updateDestUi()
+            invalidatePreview()
+        }
+    }
+
+    private fun buildDestPreview(raw: String): String {
+        val d = currentDest()
+        return destinationPreviewText(
+            Destinations.previewBaseLabel(d), raw, PREVIEW_MODE_MEDIA,
+            mediaExample = mediaGroupExample(groupBy)
+        )
+    }
+
+    private fun onCustomFolderNameChanged(raw: String) {
+        customFolderName = raw
+        context?.let { CustomNamePrefs.set(it, CustomNamePrefs.KEY_MEDIA, raw) }
+        val had = lastScan != null
+        lastScan = null
+        lastScanKey = null
+        _binding?.btnVideoRun?.isEnabled = false
+        if (had) showResult("만들 폴더 이름이 바뀌었어요. [영상·사진 미리보기]를 다시 눌러 주세요.")
     }
 
     private fun organizedDestPath(): String {
@@ -359,6 +452,7 @@ class MediaFragment : Fragment() {
             d.path ?: "",
             d.treeUri ?: "",
             d.subDir ?: "",
+            sanitizeFolderName(customFolderName),
             groupBy,
             minMb.toString(),
             b.chkIncludeVideos.isChecked.toString(),
@@ -387,13 +481,18 @@ class MediaFragment : Fragment() {
 
     private fun updateSourceUi() {
         val b = _binding ?: return
-        val custom = b.sourceModeGroup.checkedRadioButtonId == R.id.rbCustomSource
-        b.customSourceBox.visibility = if (custom) View.VISIBLE else View.GONE
-        b.sourcePathText.text = when {
-            !custom -> "원본: 휴대폰 전체 (DCIM · Movies · Download · Pictures)"
-            sourceRefType == RefType.FILE && sourcePath != null -> "선택된 폴더: $sourcePath"
-            sourceRefType == RefType.SAF && sourceTreeUri != null -> "선택된 폴더(SAF): ${sourceDisplayName ?: sourceTreeUri}"
-            else -> "선택된 폴더: (아직 고르지 않음)"
+        val mode = currentSourceMode()
+        val drives = if (mode == "phone") emptyList() else scanDrives()
+        b.sourcePathText.text = when (mode) {
+            "root_file" -> if (sourceRefType == RefType.FILE && sourcePath != null)
+                "정리할 폴더: ${StorageLabels.filePathLabel(sourcePath!!, drives)}"
+            else
+                "정리할 폴더: (아직 고르지 않음 — [📁 내장 폴더 선택]을 눌러 주세요)"
+            "root_saf" -> if (sourceRefType == RefType.SAF && sourceTreeUri != null)
+                "정리할 폴더(SAF): ${TreeUriInfo.friendlyLabel(sourceTreeUri!!, drives)}"
+            else
+                "정리할 폴더(SAF): (아직 고르지 않음 — [🔌 SAF / 외장하드 폴더]를 눌러 주세요)"
+            else -> "정리할 폴더: 휴대폰 전체 (DCIM · Movies · Download · Pictures)"
         }
     }
 
@@ -414,7 +513,7 @@ class MediaFragment : Fragment() {
             "root_file" -> sourcePath?.let { File(it) }
             else -> null
         }
-        val destFile = Destinations.filePathOf(d)
+        val destFile = Destinations.effectiveFilePath(d, customFolderName)
         val same: Boolean? = if (sourceBase != null && destFile != null) StorageMath.sameDevice(sourceBase, destFile) else null
         val moveAllowed = (mode != "root_saf") && d.kind != Destinations.KIND_SAF && same != false
 
@@ -447,8 +546,17 @@ class MediaFragment : Fragment() {
         b.modeDesc.text = desc
     }
 
-    private fun onSourceModeChanged() {
+    private fun onSourceModeChanged(id: Int) {
         if (initializing) return
+        when (id) {
+            R.id.rbCustomSource -> {
+                if (sourceRefType != RefType.FILE || sourcePath == null) pickSourceFile() else persistSource()
+            }
+            R.id.rbSafSource -> {
+                if (sourceRefType != RefType.SAF || sourceTreeUri == null) safSourcePicker.launch(null) else persistSource()
+            }
+            else -> persistSource()
+        }
         if (dest?.preset == Destinations.PRESET_ORGANIZED) dest = organizedDestChoice()
         updateSourceUi()
         updateModeUi()
@@ -485,25 +593,26 @@ class MediaFragment : Fragment() {
         }
         val mode = currentSourceMode()
         if (mode == "root_file" && (sourceRefType != RefType.FILE || sourcePath == null)) {
-            Toast.makeText(requireContext(), "정리할 폴더를 먼저 골라 주세요.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(requireContext(), "정리할 내장 폴더를 먼저 골라 주세요.", Toast.LENGTH_SHORT).show()
             return null
         }
         if (mode == "root_saf" && (sourceRefType != RefType.SAF || sourceTreeUri == null)) {
-            Toast.makeText(requireContext(), "정리할 폴더(SAF)를 먼저 골라 주세요.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(requireContext(), "정리할 SAF / 외장하드 폴더를 먼저 골라 주세요.", Toast.LENGTH_SHORT).show()
             return null
         }
         if (!b.chkIncludeVideos.isChecked && !b.chkIncludePhotos.isChecked) {
             Toast.makeText(requireContext(), "'영상 포함'과 '사진 포함' 중 하나 이상을 골라 주세요.", Toast.LENGTH_SHORT).show()
             return null
         }
-        val destF = Destinations.filePathOf(d)
+        // "만들 폴더 이름"까지 반영한 실제 저장 위치
+        val destF = Destinations.effectiveFilePath(d, customFolderName)
         if (destF != null) {
             if (NamesCheck.isSamePath(destF.path, baseDir.path)) {
-                Toast.makeText(requireContext(), "휴대폰 전체 폴더 자체에는 저장할 수 없어요. 하위 폴더를 골라 주세요.", Toast.LENGTH_LONG).show()
+                Toast.makeText(requireContext(), "휴대폰 전체 폴더 자체에는 저장할 수 없어요. 하위 폴더나 만들 폴더 이름을 정해 주세요.", Toast.LENGTH_LONG).show()
                 return null
             }
             if (mode == "root_file" && sourcePath != null && NamesCheck.isSamePath(destF.path, sourcePath!!)) {
-                Toast.makeText(requireContext(), "정리할 폴더 자체에는 저장할 수 없어요. 그 안의 하위 폴더를 골라 주세요.", Toast.LENGTH_LONG).show()
+                Toast.makeText(requireContext(), "정리할 폴더 자체에는 저장할 수 없어요. 그 안의 하위 폴더나 만들 폴더 이름을 정해 주세요.", Toast.LENGTH_LONG).show()
                 return null
             }
             if (destF.path == logDir.absolutePath || destF.path.startsWith(logDir.absolutePath + "/")) {
@@ -523,9 +632,9 @@ class MediaFragment : Fragment() {
                 "root_saf" -> sourceDisplayName
                 else -> sourcePath?.let { File(it).name }
             },
-            destPath = if (d.kind == Destinations.KIND_FILE) d.path else null,
+            destPath = if (d.kind == Destinations.KIND_FILE) destF?.absolutePath else null,
             destTreeUri = if (d.kind == Destinations.KIND_SAF) d.treeUri else null,
-            destLabel = d.label,
+            destLabel = Destinations.effectiveLabel(d, customFolderName),
             groupBy = groupBy,
             minMb = minMb,
             includeVideos = b.chkIncludeVideos.isChecked,
@@ -534,7 +643,7 @@ class MediaFragment : Fragment() {
             removeEmptyDirs = b.chkRemoveEmpty.isChecked,
             transferMode = transferMode,
             deleteOriginal = b.chkDeleteOriginal.isChecked && transferMode == "copy",
-            destSubDir = if (d.kind == Destinations.KIND_SAF) d.subDir else null
+            destSubDir = if (d.kind == Destinations.KIND_SAF) Destinations.effectiveSafSubDir(d, customFolderName) else null
         )
     }
 

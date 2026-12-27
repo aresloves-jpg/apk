@@ -9,8 +9,71 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 
+/** SAF 원본 폴더의 바로 아래 항목 하나 */
+data class SafSourceEntry(
+    val uri: String,
+    val name: String,
+    val size: Long,
+    val mtimeMs: Long,
+    val isDirectory: Boolean
+)
+
 /** SAF(저장소 접근 프레임워크) tree URI 관련 도우미 — USB OTG 등에 사용 */
 object SafOps {
+    /** SAF 원본 폴더의 바로 아래 항목 목록. 접근할 수 없으면 null. */
+    fun listSourceEntries(context: Context, treeUri: Uri): List<SafSourceEntry>? {
+        val root = try {
+            DocumentFile.fromTreeUri(context, treeUri)
+        } catch (_: Exception) {
+            null
+        } ?: return null
+        if (!root.isDirectory) return null
+        val children = try {
+            root.listFiles()
+        } catch (_: Exception) {
+            return null
+        }
+        val out = ArrayList<SafSourceEntry>()
+        for (c in children) {
+            val name = c.name ?: continue
+            val isDir = try { c.isDirectory } catch (_: Exception) { false }
+            val isFile = try { c.isFile } catch (_: Exception) { false }
+            val size = try { c.length() } catch (_: Exception) { -1L }
+            val mtime = try { c.lastModified() } catch (_: Exception) { 0L }
+            out.add(SafSourceEntry(c.uri.toString(), name, size, mtime, isDir || !isFile))
+        }
+        return out
+    }
+
+    /** SAF 문서(파일)를 삭제합니다. 복사+검증이 끝난 뒤 원본 정리에만 사용합니다. */
+    fun deleteDocument(context: Context, uri: Uri): Boolean {
+        try {
+            if (DocumentsContract.deleteDocument(context.contentResolver, uri)) return true
+        } catch (_: Exception) {
+        }
+        return try {
+            DocumentFile.fromSingleUri(context, uri)?.delete() == true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    fun documentName(context: Context, uri: Uri): String {
+        val name = try {
+            DocumentFile.fromSingleUri(context, uri)?.name
+        } catch (_: Exception) {
+            null
+        }
+        if (!name.isNullOrBlank()) return name
+        val seg = uri.lastPathSegment ?: return "파일"
+        val decoded = try {
+            java.net.URLDecoder.decode(seg.substringAfterLast('/').substringAfterLast(':'), "UTF-8")
+        } catch (_: Exception) {
+            seg
+        }
+        return decoded.ifBlank { "파일" }
+    }
+
     fun persistPermission(context: Context, uri: Uri) {
         try {
             context.contentResolver.takePersistableUriPermission(
