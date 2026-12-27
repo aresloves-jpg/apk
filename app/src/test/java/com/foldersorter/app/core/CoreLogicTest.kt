@@ -136,7 +136,7 @@ class CoreLogicTest {
             origName = "a.mp4", destName = "a.mp4", size = 10, mtimeMs = timeOf(2026, 7, 1),
             group = "영상/2026-07", kind = "영상", location = "DCIM", sourceLabel = "DCIM"
         )
-        val other = rec.copy(sourcePath = "/tmp/b.mp4", displayPath = "b.mp4", origName = "b.mp4", destName = "b.mp4")
+        val other = rec.copy(sourcePath = "/tmp2/a.mp4", displayPath = "a.mp4", origName = "a.mp4", destName = "a.mp4")
         val otherGroup = rec.copy(sourcePath = "/tmp/c.mp4", displayPath = "c.mp4", group = "영상/2026-08")
         val out = PreviewNames.assignPreviewNames(listOf(rec, other, otherGroup))
         assertEquals("a.mp4", out[0].previewName)

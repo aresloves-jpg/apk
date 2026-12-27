@@ -520,7 +520,7 @@ class MediaFragment : Fragment() {
             val res = withContext(Dispatchers.IO) {
                 val ctx = requireContext().applicationContext
                 if (opts.sourceMode == "root_saf") {
-                    SafOps.scanTree(ctx, Uri.parse(opts.sourceTreeUri!!), opts, baseDir, logDir)
+                    SafOps.scanTree(ctx, Uri.parse(opts.sourceRoot!!), opts, baseDir, logDir)
                 } else {
                     MediaScanner.scan(opts, baseDir, logDir)
                 }

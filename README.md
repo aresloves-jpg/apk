@@ -38,19 +38,25 @@
 - USB OTG처럼 일반 경로로 접근하기 어려운 저장 장치는 **SAF(폴더 선택기)**로 고를 수 있습니다(복사 전용).
 - 작업 중에는 화면을 켜 둠(FLAG_KEEP_SCREEN_ON) + 부분 wake lock을 사용합니다.
 
-## 빌드 (GitHub Actions)
+## 빌드
 
-`main` 브랜치에 푸시하면 `.github/workflows/build-apk.yml` 이 자동으로:
+필요한 것: JDK 17, Android SDK(platform 34, build-tools 34.0.0), Gradle 8.7 이상.
+
+```
+gradle testDebugUnitTest assembleDebug
+```
+
+빌드 결과: `app/build/outputs/apk/debug/app-debug.apk`
+
+### GitHub Actions 자동 빌드
+
+`docs/github-workflows/build-apk.yml` 에 워크플로 파일이 준비되어 있습니다.
+저장소의 **Settings → Actions** 가 켜져 있고 워크플로 파일을 추가할 수 있는 권한이 있으면,
+이 파일을 `.github/workflows/build-apk.yml` 로 복사해 두었을 때 `main` 브랜치 푸시마다 자동으로 실행됩니다:
 1. JDK 17 + Android SDK + Gradle 8.7 준비
 2. `testDebugUnitTest` (순수 Kotlin 로직 단위 테스트)
 3. `assembleDebug` 로 디버그 APK 빌드
 4. 아티팩트 `FolderSorter-debug` 업로드 및 `apk-latest` 릴리스에 `FolderSorter-debug.apk` 첨부
-
-로컬에서 빌드하려면 JDK 17과 Android SDK(platform 34, build-tools 34.0.0)가 필요합니다.
-
-```
-./gradlew testDebugUnitTest assembleDebug
-```
 
 ## 설치
 
