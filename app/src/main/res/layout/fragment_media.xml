@@ -1,0 +1,579 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/background"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="12dp">
+
+        <!-- 1. 원본 -->
+        <LinearLayout style="@style/CardBox">
+
+            <TextView
+                style="@style/CardTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="어디에 있는 영상·사진을 정리할까요?" />
+
+            <RadioGroup
+                android:id="@+id/sourceModeGroup"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <RadioButton
+                    android:id="@+id/rbPhone"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:text="휴대폰 전체 (DCIM · Movies · Download · Pictures)"
+                    android:textSize="14.5sp" />
+
+                <RadioButton
+                    android:id="@+id/rbCustomSource"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:text="직접 폴더 지정 (USB · 특정 폴더)"
+                    android:textSize="14.5sp" />
+            </RadioGroup>
+
+            <LinearLayout
+                android:id="@+id/customSourceBox"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <TextView
+                    android:id="@+id/sourcePathText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="선택된 폴더: (아직 고르지 않음)"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:orientation="horizontal">
+
+                    <Button
+                        android:id="@+id/btnPickSource"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:minHeight="50dp"
+                        android:text="📁 폴더 선택"
+                        android:textSize="13.5sp" />
+
+                    <Button
+                        android:id="@+id/btnPickSourceSaf"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:layout_weight="1"
+                        android:minHeight="50dp"
+                        android:text="🔌 SAF로 고르기"
+                        android:textSize="13.5sp" />
+                </LinearLayout>
+
+                <Button
+                    android:id="@+id/btnSourceUsbPending"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="46dp"
+                    android:text="Movies/USB백업대기 선택"
+                    android:textSize="13sp" />
+
+                <TextView
+                    style="@style/SmallNote"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="USB OTG 드라이브는 [SAF로 고르기]로 고르면 더 확실해요. SAF 원본은 복사(이동 불가)로만 정리해요." />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- 2. 대상 -->
+        <LinearLayout style="@style/CardBox">
+
+            <TextView
+                style="@style/CardTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="어떤 영상·사진을 찾을까요?" />
+
+            <CheckBox
+                android:id="@+id/chkIncludeVideos"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:checked="true"
+                android:minHeight="48dp"
+                android:text="영상 포함"
+                android:textSize="15sp" />
+
+            <TextView
+                style="@style/SubNote"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="mp4 · mkv · avi · mov · webm · 3gp · wmv · mts · m2ts · flv" />
+
+            <CheckBox
+                android:id="@+id/chkIncludePhotos"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:checked="true"
+                android:minHeight="48dp"
+                android:text="사진 포함"
+                android:textSize="15sp" />
+
+            <TextView
+                style="@style/SubNote"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="jpg · jpeg · png · webp · gif · heic · heif · bmp · dng · raw" />
+
+            <TextView
+                style="@style/SmallBold"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="최소 크기" />
+
+            <com.google.android.material.chip.ChipGroup
+                android:id="@+id/minSizeChips"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                app:selectionRequired="true"
+                app:singleSelection="true">
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chipMin0"
+                    style="@style/ChipStyle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="전체 (0 MB)" />
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chipMin100"
+                    style="@style/ChipStyle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="100MB" />
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chipMin500"
+                    style="@style/ChipStyle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="500MB" />
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chipMin1024"
+                    style="@style/ChipStyle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="1GB" />
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chipMin4096"
+                    style="@style/ChipStyle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="4GB" />
+            </com.google.android.material.chip.ChipGroup>
+
+            <TextView
+                style="@style/SmallNote"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="이 크기 이상인 영상·사진만 대상으로 해요. 기본 '전체 (0 MB)'는 용량과 상관없이 작은 사진까지 모두 정리해요." />
+        </LinearLayout>
+
+        <!-- 3. 묶기 -->
+        <LinearLayout style="@style/CardBox">
+
+            <TextView
+                style="@style/CardTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="어떻게 묶을까요?" />
+
+            <com.google.android.material.chip.ChipGroup
+                android:id="@+id/groupChips"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:selectionRequired="true"
+                app:singleSelection="true">
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chipGroupMonth"
+                    style="@style/ChipStyle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="월별 (YYYY-MM, 기본)" />
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chipGroupMonthLocation"
+                    style="@style/ChipStyle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="월별 + 위치" />
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chipGroupLocation"
+                    style="@style/ChipStyle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="위치별" />
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chipGroupYear"
+                    style="@style/ChipStyle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="연도별 (YYYY)" />
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chipGroupSource"
+                    style="@style/ChipStyle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="원본 폴더별" />
+            </com.google.android.material.chip.ChipGroup>
+
+            <TextView
+                android:id="@+id/groupExample"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="예: 영상/2026-07 · 사진/2026-04"
+                android:textColor="@color/primary"
+                android:textSize="12.5sp" />
+
+            <TextView
+                style="@style/SmallNote"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="영상은 영상/ 폴더, 사진은 사진/ 폴더로 나뉘어요. 기본은 찍은 달(YYYY-MM) 폴더 하나로 모아요." />
+
+            <CheckBox
+                android:id="@+id/chkPrefixLocation"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:minHeight="48dp"
+                android:text="파일명 앞에도 위치 붙이기"
+                android:textSize="14.5sp" />
+
+            <TextView
+                style="@style/SubNote"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="기본은 꺼져 있어요. 켜면 abc.mp4 → DJI Album_abc.mp4 처럼 파일명 앞에 위치를 붙여요." />
+        </LinearLayout>
+
+        <!-- 4. 저장 위치 -->
+        <LinearLayout style="@style/CardBox">
+
+            <TextView
+                style="@style/CardTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="어디에 저장할까요?" />
+
+            <RadioGroup
+                android:id="@+id/destPresetGroup"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <RadioButton
+                    android:id="@+id/rbDestOrganized"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:text="정리됨 폴더 (기본: 원본 루트/정리됨)"
+                    android:textSize="14.5sp" />
+
+                <RadioButton
+                    android:id="@+id/rbDestUsbPending"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:text="Movies/USB백업대기 (휴대폰 안에 먼저 모으기 · 추천)"
+                    android:textSize="14.5sp" />
+
+                <RadioButton
+                    android:id="@+id/rbDestCustom"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:text="직접 고른 폴더"
+                    android:textSize="14.5sp" />
+            </RadioGroup>
+
+            <TextView
+                android:id="@+id/destPathText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="저장 위치: —"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnPickDest"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:minHeight="50dp"
+                    android:text="📁 폴더 선택"
+                    android:textSize="13.5sp" />
+
+                <Button
+                    android:id="@+id/btnPickDestSaf"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:minHeight="50dp"
+                    android:text="🔌 SAF(USB OTG)"
+                    android:textSize="13.5sp" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/destInfoText"
+                style="@style/SmallNote"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="저장 위치의 남은 공간은 미리보기에서 확인해요." />
+
+            <TextView
+                style="@style/SmallNote"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="USB OTG 드라이브는 [SAF(USB OTG)]로 고를 수 있어요(복사 전용). 휴대폰 저장공간이 부족하면 '이동'을 고르세요 — 추가 공간 없이 즉시 옮겨요." />
+        </LinearLayout>
+
+        <!-- 5. 이동/복사 -->
+        <LinearLayout style="@style/CardBox">
+
+            <TextView
+                style="@style/CardTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="어떻게 옮길까요?" />
+
+            <RadioGroup
+                android:id="@+id/transferModeGroup"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <RadioButton
+                    android:id="@+id/rbMove"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:checked="true"
+                    android:minHeight="48dp"
+                    android:text="🔀 이동 (추가 공간 0 · 기본)"
+                    android:textSize="14.5sp" />
+
+                <RadioButton
+                    android:id="@+id/rbCopy"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:text="📦 복사 + SHA-256 검증"
+                    android:textSize="14.5sp" />
+            </RadioGroup>
+
+            <TextView
+                android:id="@+id/modeDesc"
+                style="@style/SmallNote"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp" />
+        </LinearLayout>
+
+        <!-- 6. 빈 폴더 정리 -->
+        <LinearLayout
+            android:id="@+id/removeEmptyCard"
+            style="@style/CardBox">
+
+            <CheckBox
+                android:id="@+id/chkRemoveEmpty"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:checked="true"
+                android:minHeight="48dp"
+                android:text="정리 후 텅 빈 기존 폴더 삭제"
+                android:textSize="15sp" />
+
+            <TextView
+                style="@style/SubNote"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="영상·사진을 옮긴 뒤 정말 빈 폴더만 아래에서 위로 지워요. DCIM · Movies · Download · Pictures 폴더 자체, USB 루트, 저장 위치(정리됨)는 절대 지우지 않고, [되돌리기]로 빈 폴더까지 다시 만들 수 있어요." />
+        </LinearLayout>
+
+        <!-- 7. 원본 삭제(복사 모드 전용) -->
+        <LinearLayout
+            android:id="@+id/deleteOriginalCard"
+            style="@style/CardBox"
+            android:visibility="gone">
+
+            <CheckBox
+                android:id="@+id/chkDeleteOriginal"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="복사+SHA-256 검증 통과한 원본만 삭제"
+                android:textColor="@color/danger"
+                android:textSize="15sp" />
+
+            <TextView
+                style="@style/SubNote"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="기본은 꺼져 있어요. 켜면 복사·검증을 통과한 영상·사진만 원본 위치에서 지워요 (되돌릴 수 없음!)" />
+        </LinearLayout>
+
+        <Button
+            android:id="@+id/btnVideoPreview"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="56dp"
+            android:text="🔍 영상·사진 미리보기"
+            android:textSize="16sp" />
+
+        <Button
+            android:id="@+id/btnVideoRun"
+            style="@style/Widget.Material3.Button"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:enabled="false"
+            android:minHeight="56dp"
+            android:text="🔀 이동 시작"
+            android:textSize="16sp" />
+
+        <TextView
+            style="@style/SmallNote"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:layout_marginBottom="10dp"
+            android:text="[미리보기]로 먼저 확인한 뒤 [시작]을 누를 수 있어요. 설정을 바꾸면 다시 미리보기를 해야 해요." />
+
+        <LinearLayout
+            android:id="@+id/jobPanel"
+            style="@style/CardBox"
+            android:visibility="gone">
+
+            <TextView
+                style="@style/CardTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="진행 상황" />
+
+            <TextView
+                android:id="@+id/jobStep"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textColor="@color/primary"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+
+            <ProgressBar
+                android:id="@+id/jobProgress"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:max="100" />
+
+            <TextView
+                android:id="@+id/jobPercent"
+                style="@style/SmallNote"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+
+            <TextView
+                android:id="@+id/jobFile"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="middle"
+                android:singleLine="true"
+                android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/jobCounts"
+                style="@style/SmallNote"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+
+            <TextView
+                android:id="@+id/jobMessage"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:textSize="14sp" />
+
+            <Button
+                android:id="@+id/btnCancelJob"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:minHeight="52dp"
+                android:text="중단" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/videoResultCard"
+            style="@style/CardBox"
+            android:visibility="gone">
+
+            <TextView
+                style="@style/CardTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="미리보기 결과" />
+
+            <TextView
+                android:id="@+id/videoResultText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:lineSpacingMultiplier="1.2"
+                android:textIsSelectable="true"
+                android:textSize="14sp" />
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>

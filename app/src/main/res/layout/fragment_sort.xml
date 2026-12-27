@@ -1,0 +1,220 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/background"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="12dp">
+
+        <LinearLayout style="@style/CardBox">
+
+            <TextView
+                style="@style/CardTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="무엇을 정리할까요?" />
+
+            <CheckBox
+                android:id="@+id/chkDownload"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="다운로드 폴더"
+                android:textSize="15sp" />
+
+            <TextView
+                style="@style/SubNote"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Download 폴더 안의 파일을 종류별 폴더로 나눠요" />
+
+            <CheckBox
+                android:id="@+id/chkKakao"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="카톡 받은 파일"
+                android:textSize="15sp" />
+
+            <TextView
+                style="@style/SubNote"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Download/KakaoTalk 폴더를 정리해요" />
+
+            <CheckBox
+                android:id="@+id/chkScreenshots"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="오래된 스크린샷"
+                android:textSize="15sp" />
+
+            <TextView
+                style="@style/SubNote"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Pictures/Screenshots 의 오래된 캡처를 '오래된캡처' 폴더로 모아요" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="스크린샷 기준"
+                    android:textSize="14sp" />
+
+                <EditText
+                    android:id="@+id/daysInput"
+                    android:layout_width="76dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="10dp"
+                    android:gravity="center"
+                    android:importantForAutofill="no"
+                    android:inputType="number"
+                    android:maxLength="4"
+                    android:minHeight="48dp"
+                    android:text="30"
+                    android:textSize="15sp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:text="일 이상 된 것"
+                    android:textSize="14sp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <Button
+            android:id="@+id/btnPreview"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="56dp"
+            android:text="👀 미리보기"
+            android:textSize="16sp" />
+
+        <Button
+            android:id="@+id/btnRun"
+            style="@style/Widget.Material3.Button"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:minHeight="56dp"
+            android:text="✨ 정리 실행"
+            android:textSize="16sp" />
+
+        <Button
+            android:id="@+id/btnUndoLatest"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:minHeight="52dp"
+            android:text="↩️ 방금 정리 되돌리기"
+            android:textSize="15sp" />
+
+        <TextView
+            style="@style/SmallNote"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="10dp"
+            android:text="미리보기는 아무 파일도 옮기지 않아요. [정리 실행]을 눌러야 실제로 옮겨요. 옮긴 뒤에는 [방금 정리 되돌리기]로 원래 자리로 되돌릴 수 있어요." />
+
+        <LinearLayout
+            android:id="@+id/jobPanel"
+            style="@style/CardBox"
+            android:visibility="gone">
+
+            <TextView
+                style="@style/CardTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="진행 상황" />
+
+            <TextView
+                android:id="@+id/jobStep"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textStyle="bold"
+                android:textColor="@color/primary"
+                android:textSize="15sp" />
+
+            <ProgressBar
+                android:id="@+id/jobProgress"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:max="100" />
+
+            <TextView
+                android:id="@+id/jobPercent"
+                style="@style/SmallNote"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+
+            <TextView
+                android:id="@+id/jobFile"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="middle"
+                android:singleLine="true"
+                android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/jobCounts"
+                style="@style/SmallNote"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+
+            <TextView
+                android:id="@+id/jobMessage"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:textSize="14sp" />
+
+            <Button
+                android:id="@+id/btnCancelJob"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:minHeight="52dp"
+                android:text="중단" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/resultCard"
+            style="@style/CardBox"
+            android:visibility="gone">
+
+            <TextView
+                style="@style/CardTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="결과" />
+
+            <TextView
+                android:id="@+id/resultText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:lineSpacingMultiplier="1.2"
+                android:textIsSelectable="true"
+                android:textSize="14sp" />
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>

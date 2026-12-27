@@ -1,0 +1,416 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/background"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="12dp">
+
+        <!-- 1. 원본 위치 -->
+        <LinearLayout style="@style/CardBox">
+
+            <TextView
+                style="@style/CardTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="1. 어디서 고를까요? (원본 폴더)" />
+
+            <TextView
+                android:id="@+id/selRootPath"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="원본 위치: (불러오는 중…)"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnSelRootUsbPending"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:minHeight="48dp"
+                    android:text="USB백업대기"
+                    android:textSize="12.5sp" />
+
+                <Button
+                    android:id="@+id/btnSelRootInternal"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:layout_weight="1"
+                    android:minHeight="48dp"
+                    android:text="내부 저장소"
+                    android:textSize="12.5sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnSelPickRoot"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:minHeight="48dp"
+                    android:text="📁 폴더 선택"
+                    android:textSize="12.5sp" />
+
+                <Button
+                    android:id="@+id/btnSelPickRootSaf"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:layout_weight="1"
+                    android:minHeight="48dp"
+                    android:text="🔌 SAF로 고르기"
+                    android:textSize="12.5sp" />
+            </LinearLayout>
+
+            <TextView
+                style="@style/SmallNote"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="기본은 영상·사진 정리 탭에서 모은 Movies/USB백업대기 폴더예요. 여기서 원하는 폴더·파일만 체크해서 USB 등으로 한 번에 복사해요." />
+        </LinearLayout>
+
+        <!-- 2. 체크할 항목 -->
+        <LinearLayout style="@style/CardBox">
+
+            <TextView
+                style="@style/CardTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="2. 체크할 폴더·파일 고르기" />
+
+            <TextView
+                android:id="@+id/selSummaryText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="선택됨: 0개 항목 · 총 0 B"
+                android:textColor="@color/primary"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/selCurrentPath"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:ellipsize="start"
+                android:singleLine="true"
+                android:text="📂 /"
+                android:textColor="@color/muted"
+                android:textSize="12.5sp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnSelUp"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:minHeight="46dp"
+                    android:paddingStart="4dp"
+                    android:paddingEnd="4dp"
+                    android:text="⬆️ 상위"
+                    android:textSize="12sp" />
+
+                <Button
+                    android:id="@+id/btnSelAll"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:minHeight="46dp"
+                    android:paddingStart="4dp"
+                    android:paddingEnd="4dp"
+                    android:text="전체 선택"
+                    android:textSize="12sp" />
+
+                <Button
+                    android:id="@+id/btnSelNone"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:minHeight="46dp"
+                    android:paddingStart="4dp"
+                    android:paddingEnd="4dp"
+                    android:text="전체 해제"
+                    android:textSize="12sp" />
+
+                <Button
+                    android:id="@+id/btnSelRefresh"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:minHeight="46dp"
+                    android:paddingStart="4dp"
+                    android:paddingEnd="4dp"
+                    android:text="🔄 새로고침"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/selList"
+                android:layout_width="match_parent"
+                android:layout_height="380dp"
+                android:layout_marginTop="6dp"
+                android:background="@color/surface_variant"
+                android:nestedScrollingEnabled="true"
+                android:overScrollMode="ifContentScrolls" />
+
+            <TextView
+                android:id="@+id/selListEmpty"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:gravity="center"
+                android:text="폴더가 비어 있어요."
+                android:textColor="@color/muted"
+                android:textSize="13sp"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/selFat32Banner"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_banner_danger"
+                android:padding="10dp"
+                android:textColor="@color/danger"
+                android:textSize="12.5sp"
+                android:visibility="gone" />
+
+            <TextView
+                style="@style/SmallNote"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="폴더를 체크하면 그 안의 모든 파일이 선택돼요(하위 폴더 포함). 폴더 안을 구경하려면 [열기 ›]를 누르세요. 다른 폴더로 이동해도 체크한 항목은 그대로 유지돼요." />
+        </LinearLayout>
+
+        <!-- 3. 저장 위치 -->
+        <LinearLayout style="@style/CardBox">
+
+            <TextView
+                style="@style/CardTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="3. 어디에 저장할까요? (USB 등)" />
+
+            <TextView
+                android:id="@+id/selDestText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="저장 위치: (아직 고르지 않음)"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnSelDestUsbPending"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:minHeight="48dp"
+                    android:text="내부: USB백업대기"
+                    android:textSize="12sp" />
+
+                <Button
+                    android:id="@+id/btnSelDestOrganized"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:layout_weight="1"
+                    android:minHeight="48dp"
+                    android:text="내부: 정리됨"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnSelPickDest"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:minHeight="48dp"
+                    android:text="📁 폴더 선택"
+                    android:textSize="12.5sp" />
+
+                <Button
+                    android:id="@+id/btnSelPickDestSaf"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:layout_weight="1"
+                    android:minHeight="48dp"
+                    android:text="🔌 SAF(USB OTG)"
+                    android:textSize="12.5sp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- 4. 추가 설정 -->
+        <LinearLayout style="@style/CardBox">
+
+            <TextView
+                style="@style/CardTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="4. 추가 설정" />
+
+            <CheckBox
+                android:id="@+id/chkSelDeleteOriginal"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="복사+SHA-256 검증 통과한 원본만 삭제"
+                android:textColor="@color/danger"
+                android:textSize="14.5sp" />
+
+            <TextView
+                style="@style/SubNote"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="기본은 꺼져 있어요. 켜면 복사·검증을 통과한 선택한 항목의 원본만 지워요 (되돌릴 수 없음!). 선택하지 않은 파일은 건드리지 않아요." />
+
+            <CheckBox
+                android:id="@+id/chkSelRemoveEmpty"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:enabled="false"
+                android:minHeight="48dp"
+                android:text="복사 후 텅 빈 기존 폴더 삭제"
+                android:textSize="14.5sp" />
+
+            <TextView
+                style="@style/SubNote"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="원본 삭제를 켰을 때만 할 수 있어요. 원본 폴더 자체와 선택하지 않은 파일이 남은 폴더는 지우지 않아요." />
+        </LinearLayout>
+
+        <Button
+            android:id="@+id/btnSelCopy"
+            style="@style/Widget.Material3.Button"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:enabled="false"
+            android:minHeight="56dp"
+            android:text="📦 선택한 항목 USB로 복사"
+            android:textSize="16sp" />
+
+        <TextView
+            android:id="@+id/selResultText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:textSize="14sp"
+            android:visibility="gone" />
+
+        <LinearLayout
+            android:id="@+id/jobPanel"
+            style="@style/CardBox"
+            android:layout_marginTop="10dp"
+            android:visibility="gone">
+
+            <TextView
+                style="@style/CardTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="진행 상황" />
+
+            <TextView
+                android:id="@+id/jobStep"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textColor="@color/primary"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+
+            <ProgressBar
+                android:id="@+id/jobProgress"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:max="100" />
+
+            <TextView
+                android:id="@+id/jobPercent"
+                style="@style/SmallNote"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+
+            <TextView
+                android:id="@+id/jobFile"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="middle"
+                android:singleLine="true"
+                android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/jobCounts"
+                style="@style/SmallNote"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+
+            <TextView
+                android:id="@+id/jobMessage"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:textSize="14sp" />
+
+            <Button
+                android:id="@+id/btnCancelJob"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:minHeight="52dp"
+                android:text="중단" />
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>
