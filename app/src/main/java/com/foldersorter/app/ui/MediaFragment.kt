@@ -1,16 +1,20 @@
 package com.foldersorter.app.ui
 
+import android.app.Activity
 import android.net.Uri
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.RadioGroup
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.foldersorter.app.R
+import com.foldersorter.app.core.DestinationChoice
+import com.foldersorter.app.core.Destinations
 import com.foldersorter.app.core.Fat32
 import com.foldersorter.app.core.Formatting
 import com.foldersorter.app.core.Grouping
@@ -19,9 +23,13 @@ import com.foldersorter.app.core.LogStore
 import com.foldersorter.app.core.MediaScanner
 import com.foldersorter.app.core.MediaSorter
 import com.foldersorter.app.core.SafOps
+import com.foldersorter.app.core.SafPrefs
 import com.foldersorter.app.core.ScanResult
+import com.foldersorter.app.core.StorageDrive
+import com.foldersorter.app.core.StorageEvents
 import com.foldersorter.app.core.StorageMath
 import com.foldersorter.app.core.StorageUtil
+import com.foldersorter.app.core.StorageVolumeHelper
 import com.foldersorter.app.core.VideoOptions
 import com.foldersorter.app.databinding.FragmentMediaBinding
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -32,8 +40,6 @@ import java.io.File
 
 class MediaFragment : Fragment() {
     private enum class RefType { NONE, FILE, SAF }
-
-    private data class DestRef(val type: RefType, val path: String?, val treeUri: String?, val label: String)
 
     private var _binding: FragmentMediaBinding? = null
     private val binding get() = _binding!!
@@ -47,10 +53,9 @@ class MediaFragment : Fragment() {
     private var sourceTreeUri: String? = null
     private var sourceDisplayName: String? = null
 
-    private var destKind = "organized"       // organized | usb_pending | custom
-    private var customDestPath: String? = null
-    private var customDestTreeUri: String? = null
-    private var customDestLabel: String? = null
+    private var dest: DestinationChoice? = null
+    private var storagePanel: StoragePanel? = null
+    private var pendingSafDrive: StorageDrive? = null
 
     private var minMb = 0
     private var groupBy = Grouping.GROUP_DEFAULT
@@ -70,25 +75,33 @@ class MediaFragment : Fragment() {
             binding.rbCustomSource.isChecked = true
             updateSourceUi()
             updateModeUi()
-            updateDestInfo()
+            updateDestUi()
             invalidatePreview()
         }
     }
 
-    private val safDestPicker = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        if (uri != null && isAdded) {
-            val ctx = requireContext()
-            SafOps.persistPermission(ctx, uri)
-            customDestTreeUri = uri.toString()
-            customDestPath = null
-            customDestLabel = "SAF: " + SafOps.treeDisplayName(ctx, uri)
-            destKind = "custom"
-            binding.destPresetGroup.check(R.id.rbDestCustom)
-            updateDestUi()
-            updateModeUi()
-            updateDestInfo()
-            invalidatePreview()
+    /** 외장하드 터치(볼륨 전용 선택기)와 [폴더 직접 선택 (SAF)] 모두 이 결과를 받습니다. */
+    private val safTreeLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+        if (!isAdded) return@registerForActivityResult
+        val ctx = requireContext()
+        val uri = res.data?.data
+        val drive = pendingSafDrive
+        pendingSafDrive = null
+        if (res.resultCode != Activity.RESULT_OK || uri == null) return@registerForActivityResult
+        val saved = SafPrefs.remember(ctx, uri)
+        if (saved == null) {
+            ctx.toast("권한을 저장하지 못했어요. 다시 시도해 주세요.")
+            return@registerForActivityResult
         }
+        val drives = scanDrives()
+        val choice = Destinations.saf(
+            saved.uri,
+            null,
+            if (drive != null) Destinations.PRESET_EXT_ROOT else Destinations.PRESET_CUSTOM,
+            drives
+        )
+        chooseDest(choice)
+        ctx.toast("저장 위치로 골랐어요: ${choice.label}")
     }
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
@@ -103,7 +116,6 @@ class MediaFragment : Fragment() {
 
         initializing = true
         binding.sourceModeGroup.check(R.id.rbPhone)
-        binding.destPresetGroup.check(R.id.rbDestOrganized)
         binding.transferModeGroup.check(R.id.rbMove)
         binding.minSizeChips.check(R.id.chipMin0)
         binding.groupChips.check(R.id.chipGroupMonth)
@@ -112,14 +124,13 @@ class MediaFragment : Fragment() {
         binding.chkRemoveEmpty.isChecked = true
         binding.chkDeleteOriginal.isChecked = false
         binding.chkPrefixLocation.isChecked = false
-        destKind = "organized"
+        dest = organizedDestChoice()
         minMb = 0
         groupBy = Grouping.GROUP_DEFAULT
         transferMode = "move"
         initializing = false
 
         binding.sourceModeGroup.setOnCheckedChangeListener { _, _ -> onSourceModeChanged() }
-        binding.destPresetGroup.setOnCheckedChangeListener { _, id -> onDestPresetChanged(id) }
         binding.transferModeGroup.setOnCheckedChangeListener { _, id -> onTransferModeChanged(id) }
 
         binding.minSizeChips.setOnCheckedStateChangeListener { _, ids ->
@@ -163,13 +174,13 @@ class MediaFragment : Fragment() {
                 binding.rbCustomSource.isChecked = true
                 updateSourceUi()
                 updateModeUi()
-                updateDestInfo()
+                updateDestUi()
                 invalidatePreview()
             }
         }
         binding.btnPickSourceSaf.setOnClickListener { safSourcePicker.launch(null) }
         binding.btnSourceUsbPending.setOnClickListener {
-            val pending = File(File(baseDir, "Movies"), "USB백업대기")
+            val pending = File(File(baseDir, "Movies"), Destinations.USB_PENDING_DIR)
             sourceRefType = RefType.FILE
             sourcePath = pending.absolutePath
             sourceTreeUri = null
@@ -177,28 +188,33 @@ class MediaFragment : Fragment() {
             binding.rbCustomSource.isChecked = true
             updateSourceUi()
             updateModeUi()
-            updateDestInfo()
+            updateDestUi()
             invalidatePreview()
         }
 
-        binding.btnPickDest.setOnClickListener {
-            val start = customDestPath?.let { File(it) } ?: destPathOrNull()?.let { it.parentFile } ?: baseDir
-            FolderPicker.show(requireContext(), start, "저장 위치 선택") { dir ->
-                customDestPath = dir.absolutePath
-                customDestTreeUri = null
-                customDestLabel = null
-                destKind = "custom"
-                binding.destPresetGroup.check(R.id.rbDestCustom)
-                updateDestUi()
-                updateModeUi()
-                updateDestInfo()
-                invalidatePreview()
-            }
-        }
-        binding.btnPickDestSaf.setOnClickListener { safDestPicker.launch(null) }
-
         binding.btnVideoPreview.setOnClickListener { runPreview() }
         binding.btnVideoRun.setOnClickListener { confirmRun() }
+
+        // 저장 위치 선택 카드 (감지된 저장소 · 외장하드 한 번에 연결 · 도움말)
+        storagePanel = StoragePanel(
+            fragment = this,
+            host = binding.storagePanelHost,
+            currentProvider = { currentDest() },
+            presetsProvider = { drives, saved, persisted -> buildDestPresets(drives, saved, persisted) },
+            onChoose = { chooseDest(it) },
+            onTapInternal = { chooseDest(organizedDestChoice()) },
+            onTapExternal = { drive -> onExternalDriveTap(drive) },
+            onPickFile = { pickDestFile() },
+            onPickSaf = { drive -> launchSafPicker(drive) },
+            emptyCurrentText = "아직 저장 위치를 고르지 않았어요."
+        )
+
+        // 외장하드 꽂힘/뺌 · 다른 탭의 [외장하드 다시 찾기] 때마다 새로 그립니다.
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                StorageEvents.version.collect { storagePanel?.refresh() }
+            }
+        }
 
         jobBinder = JobPanelBinder(this, binding.root, setOf("video")) { st ->
             lastScan = null
@@ -221,14 +237,96 @@ class MediaFragment : Fragment() {
         binding.groupExample.text = Grouping.exampleText(groupBy)
         binding.btnVideoRun.isEnabled = false
         updateSourceUi()
-        updateDestUi()
         updateModeUi()
-        updateDestInfo()
+        updateDestUi()
+        storagePanel?.refresh()
     }
 
     override fun onDestroyView() {
         super.onDestroyView()
+        storagePanel = null
         _binding = null
+    }
+
+    // ------------------------------------------------------------------
+    //  저장 위치 (DestinationChoice)
+    // ------------------------------------------------------------------
+
+    private fun scanDrives(): List<StorageDrive> = try {
+        StorageVolumeHelper.scan(requireContext())
+    } catch (_: Exception) {
+        emptyList()
+    }
+
+    private fun organizedDestChoice(): DestinationChoice =
+        Destinations.file(organizedDestPath(), Destinations.PRESET_ORGANIZED, scanDrives())
+
+    private fun currentDest(): DestinationChoice {
+        val cur = dest
+        if (cur != null) return cur
+        val fresh = organizedDestChoice()
+        dest = fresh
+        return fresh
+    }
+
+    private fun chooseDest(choice: DestinationChoice) {
+        dest = choice
+        updateDestUi()
+        updateModeUi()
+        invalidatePreview()
+    }
+
+    private fun pickDestFile() {
+        val start = dest?.let { Destinations.filePathOf(it)?.parentFile } ?: baseDir
+        FolderPicker.show(requireContext(), start, "저장 위치 선택") { dir ->
+            chooseDest(Destinations.file(dir.absolutePath, Destinations.PRESET_CUSTOM, scanDrives()))
+        }
+    }
+
+    private fun launchSafPicker(drive: StorageDrive?) {
+        pendingSafDrive = drive
+        try {
+            safTreeLauncher.launch(StorageVolumeHelper.openTreeIntent(requireContext(), drive))
+        } catch (_: Exception) {
+            pendingSafDrive = null
+            requireContext().toast("폴더 선택 화면을 열 수 없어요.")
+        }
+    }
+
+    private fun onExternalDriveTap(drive: StorageDrive) {
+        if (!isAdded) return
+        val ctx = requireContext()
+        if (!drive.mounted) {
+            ctx.toast("연결 안 됨 상태예요. 케이블을 확인하고 [외장하드 다시 찾기]를 눌러 주세요.")
+            return
+        }
+        val saved = SafPrefs.findForVolume(ctx, drive.volumeId)
+        if (saved != null && SafPrefs.hasPersisted(ctx, saved.uri)) {
+            val choice = Destinations.saf(saved.uri, null, Destinations.PRESET_EXT_ROOT, scanDrives())
+            chooseDest(choice)
+            ctx.toast("${drive.name}을(를) 저장 위치로 골랐어요.")
+        } else {
+            launchSafPicker(drive)
+        }
+    }
+
+    private fun buildDestPresets(
+        drives: List<StorageDrive>,
+        saved: List<SafPrefs.SavedTree>,
+        persisted: Set<String>
+    ): List<StoragePanel.QuickPreset> {
+        val cur = currentDest()
+        val out = ArrayList<StoragePanel.QuickPreset>()
+        val pending = Destinations.file(
+            File(File(baseDir, "Movies"), Destinations.USB_PENDING_DIR).absolutePath,
+            Destinations.PRESET_USB_PENDING,
+            drives
+        )
+        out.add(StoragePanel.QuickPreset("내장 · USB백업대기", Destinations.same(cur, pending)) { chooseDest(pending) })
+        val organized = organizedDestChoice()
+        out.add(StoragePanel.QuickPreset("내장 · 정리됨", Destinations.same(cur, organized)) { chooseDest(organized) })
+        StoragePanel.addExternalPresets(out, cur, drives, saved, persisted) { chooseDest(it) }
+        return out
     }
 
     // ------------------------------------------------------------------
@@ -247,36 +345,7 @@ class MediaFragment : Fragment() {
         } else {
             baseDir.absolutePath
         }
-        return File(base, "정리됨").absolutePath
-    }
-
-    private fun currentDest(): DestRef {
-        return when (destKind) {
-            "usb_pending" -> DestRef(
-                RefType.FILE,
-                File(File(baseDir, "Movies"), "USB백업대기").absolutePath,
-                null,
-                File(File(baseDir, "Movies"), "USB백업대기").absolutePath
-            )
-            "custom" -> {
-                if (customDestTreeUri != null) {
-                    DestRef(RefType.SAF, null, customDestTreeUri, customDestLabel ?: "SAF 저장 위치")
-                } else if (customDestPath != null) {
-                    DestRef(RefType.FILE, customDestPath, null, customDestPath!!)
-                } else {
-                    DestRef(RefType.NONE, null, null, "")
-                }
-            }
-            else -> {
-                val p = organizedDestPath()
-                DestRef(RefType.FILE, p, null, p)
-            }
-        }
-    }
-
-    private fun destPathOrNull(): File? {
-        val d = currentDest()
-        return if (d.type == RefType.FILE && d.path != null) File(d.path) else null
+        return File(base, Destinations.ORGANIZED_DIR).absolutePath
     }
 
     private fun settingsKey(): String {
@@ -286,9 +355,10 @@ class MediaFragment : Fragment() {
             currentSourceMode(),
             sourcePath ?: "",
             sourceTreeUri ?: "",
-            d.type.name,
+            d.kind,
             d.path ?: "",
             d.treeUri ?: "",
+            d.subDir ?: "",
             groupBy,
             minMb.toString(),
             b.chkIncludeVideos.isChecked.toString(),
@@ -310,7 +380,7 @@ class MediaFragment : Fragment() {
         val had = lastScan != null
         lastScan = null
         lastScanKey = null
-        binding.btnVideoRun.isEnabled = false
+        _binding?.btnVideoRun?.isEnabled = false
         updateDestInfo()
         if (had) showResult("설정이 바뀌었어요. [영상·사진 미리보기]를 다시 눌러 주세요.")
     }
@@ -328,34 +398,11 @@ class MediaFragment : Fragment() {
     }
 
     private fun updateDestUi() {
-        val b = _binding ?: return
-        val d = currentDest()
-        b.destPathText.text = when (d.type) {
-            RefType.NONE -> "저장 위치: (아래 [폴더 선택] 또는 [SAF(USB OTG)]를 눌러 주세요)"
-            RefType.SAF -> "저장 위치(SAF): ${d.label}"
-            RefType.FILE -> "저장 위치: ${d.path}"
-        }
-        updateDestInfo()
+        storagePanel?.refresh()
     }
 
     private fun updateDestInfo() {
-        val b = _binding ?: return
-        val d = currentDest()
-        val scan = lastScan
-        val sb = StringBuilder()
-        if (d.type == RefType.FILE && d.path != null) {
-            val free = StorageMath.freeBytes(File(d.path))
-            sb.append("남은 공간: ").append(free?.let { Formatting.formatSize(it) } ?: "확인할 수 없음")
-            if (transferMode == "move") sb.append(" · 이동 모드라 추가 공간이 필요 없어요")
-            if (scan != null && scan.totalBytes > 0 && transferMode == "copy") {
-                sb.append(" · 필요: ").append(Formatting.formatSize(scan.totalBytes))
-            }
-        } else if (d.type == RefType.SAF) {
-            sb.append("SAF 저장 위치는 남은 공간 확인이 안 돼요 · 복사 전용")
-        } else {
-            sb.append("저장 위치를 아직 고르지 않았어요.")
-        }
-        b.destInfoText.text = sb.toString()
+        storagePanel?.refresh()
     }
 
     private fun updateModeUi() {
@@ -367,9 +414,9 @@ class MediaFragment : Fragment() {
             "root_file" -> sourcePath?.let { File(it) }
             else -> null
         }
-        val destFile = if (d.type == RefType.FILE && d.path != null) File(d.path) else null
+        val destFile = Destinations.filePathOf(d)
         val same: Boolean? = if (sourceBase != null && destFile != null) StorageMath.sameDevice(sourceBase, destFile) else null
-        val moveAllowed = (mode != "root_saf") && d.type != RefType.SAF && same != false
+        val moveAllowed = (mode != "root_saf") && d.kind != Destinations.KIND_SAF && same != false
 
         b.rbMove.isEnabled = moveAllowed
         if (!moveAllowed && transferMode == "move") {
@@ -384,12 +431,10 @@ class MediaFragment : Fragment() {
         b.btnVideoRun.text = if (transferMode == "move") "🔀 이동 시작" else "📦 복사 시작"
 
         val desc = when {
-            d.type == RefType.NONE ->
-                "저장 위치를 고르면 이동/복사 방법을 알려 드려요."
-            mode == "root_saf" && d.type == RefType.SAF ->
+            mode == "root_saf" && d.kind == Destinations.KIND_SAF ->
                 "SAF 원본에서 SAF 저장 위치로는 한 번에 복사할 수 없어요. 둘 중 하나는 일반 폴더로 골라 주세요."
-            !moveAllowed && d.type == RefType.SAF ->
-                "USB·SAF 저장 위치는 '복사 + SHA-256 검증'으로 저장해요. 이름이 겹치면 건너뛰거나 _1, _2를 붙여요."
+            d.kind == Destinations.KIND_SAF ->
+                "외장하드·USB(SAF) 저장 위치는 '복사 + SHA-256 검증'으로 저장해요. 이름이 겹치면 건너뛰거나 _1, _2를 붙여요."
             !moveAllowed && mode == "root_saf" ->
                 "SAF로 고른 USB 원본은 '복사 + SHA-256 검증'으로 정리해요. (이동 불가)"
             !moveAllowed ->
@@ -404,22 +449,10 @@ class MediaFragment : Fragment() {
 
     private fun onSourceModeChanged() {
         if (initializing) return
+        if (dest?.preset == Destinations.PRESET_ORGANIZED) dest = organizedDestChoice()
         updateSourceUi()
         updateModeUi()
         updateDestUi()
-        invalidatePreview()
-    }
-
-    private fun onDestPresetChanged(id: Int) {
-        if (initializing) return
-        when (id) {
-            R.id.rbDestUsbPending -> destKind = "usb_pending"
-            R.id.rbDestCustom -> destKind = "custom"
-            else -> destKind = "organized"
-        }
-        updateDestUi()
-        updateModeUi()
-        updateDestInfo()
         invalidatePreview()
     }
 
@@ -432,7 +465,7 @@ class MediaFragment : Fragment() {
     }
 
     private fun requirePermissionIfNeeded(): Boolean {
-        val needs = currentSourceMode() != "root_saf" || currentDest().type == RefType.FILE
+        val needs = currentSourceMode() != "root_saf" || currentDest().kind == Destinations.KIND_FILE
         if (needs && !StorageUtil.hasAllFilesAccess(requireContext())) {
             showResult(
                 "모든 파일 접근 권한이 필요해요.\n맨 위의 [모든 파일 접근 허용 설정 열기]를 눌러 허용해 주세요.\n" +
@@ -446,7 +479,7 @@ class MediaFragment : Fragment() {
     private fun buildOptions(): VideoOptions? {
         val b = _binding ?: return null
         val d = currentDest()
-        if (d.type == RefType.NONE) {
+        if (d.kind == Destinations.KIND_INPLACE || (d.kind == Destinations.KIND_SAF && d.treeUri.isNullOrBlank())) {
             Toast.makeText(requireContext(), "저장 위치를 먼저 골라 주세요.", Toast.LENGTH_SHORT).show()
             return null
         }
@@ -463,8 +496,8 @@ class MediaFragment : Fragment() {
             Toast.makeText(requireContext(), "'영상 포함'과 '사진 포함' 중 하나 이상을 골라 주세요.", Toast.LENGTH_SHORT).show()
             return null
         }
-        if (d.type == RefType.FILE && d.path != null) {
-            val destF = File(d.path)
+        val destF = Destinations.filePathOf(d)
+        if (destF != null) {
             if (NamesCheck.isSamePath(destF.path, baseDir.path)) {
                 Toast.makeText(requireContext(), "휴대폰 전체 폴더 자체에는 저장할 수 없어요. 하위 폴더를 골라 주세요.", Toast.LENGTH_LONG).show()
                 return null
@@ -473,7 +506,7 @@ class MediaFragment : Fragment() {
                 Toast.makeText(requireContext(), "정리할 폴더 자체에는 저장할 수 없어요. 그 안의 하위 폴더를 골라 주세요.", Toast.LENGTH_LONG).show()
                 return null
             }
-            if (d.path!! == logDir.absolutePath || d.path!!.startsWith(logDir.absolutePath + "/")) {
+            if (destF.path == logDir.absolutePath || destF.path.startsWith(logDir.absolutePath + "/")) {
                 Toast.makeText(requireContext(), "기록(로그) 폴더에는 저장할 수 없어요. 다른 폴더를 골라 주세요.", Toast.LENGTH_LONG).show()
                 return null
             }
@@ -490,8 +523,8 @@ class MediaFragment : Fragment() {
                 "root_saf" -> sourceDisplayName
                 else -> sourcePath?.let { File(it).name }
             },
-            destPath = if (d.type == RefType.FILE) d.path else null,
-            destTreeUri = if (d.type == RefType.SAF) d.treeUri else null,
+            destPath = if (d.kind == Destinations.KIND_FILE) d.path else null,
+            destTreeUri = if (d.kind == Destinations.KIND_SAF) d.treeUri else null,
             destLabel = d.label,
             groupBy = groupBy,
             minMb = minMb,
@@ -500,7 +533,8 @@ class MediaFragment : Fragment() {
             prefixLocation = b.chkPrefixLocation.isChecked,
             removeEmptyDirs = b.chkRemoveEmpty.isChecked,
             transferMode = transferMode,
-            deleteOriginal = b.chkDeleteOriginal.isChecked && transferMode == "copy"
+            deleteOriginal = b.chkDeleteOriginal.isChecked && transferMode == "copy",
+            destSubDir = if (d.kind == Destinations.KIND_SAF) d.subDir else null
         )
     }
 

@@ -23,7 +23,8 @@ object Formatting {
             n < 1024.0 -> String.format(Locale.US, "%.0f B", n)
             n < 1024.0 * 1024.0 -> String.format(Locale.US, "%.1f KB", n / 1024.0)
             n < 1024.0 * 1024.0 * 1024.0 -> String.format(Locale.US, "%.1f MB", n / 1024.0 / 1024.0)
-            else -> String.format(Locale.US, "%.2f GB", n / 1024.0 / 1024.0 / 1024.0)
+            n < 1024.0 * 1024.0 * 1024.0 * 1024.0 -> String.format(Locale.US, "%.2f GB", n / 1024.0 / 1024.0 / 1024.0)
+            else -> String.format(Locale.US, "%.2f TB", n / 1024.0 / 1024.0 / 1024.0 / 1024.0)
         }
     }
 

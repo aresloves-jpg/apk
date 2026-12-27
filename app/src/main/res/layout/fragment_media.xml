@@ -287,100 +287,11 @@
                 android:text="기본은 꺼져 있어요. 켜면 abc.mp4 → DJI Album_abc.mp4 처럼 파일명 앞에 위치를 붙여요." />
         </LinearLayout>
 
-        <!-- 4. 저장 위치 -->
-        <LinearLayout style="@style/CardBox">
-
-            <TextView
-                style="@style/CardTitle"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="어디에 저장할까요?" />
-
-            <RadioGroup
-                android:id="@+id/destPresetGroup"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical">
-
-                <RadioButton
-                    android:id="@+id/rbDestOrganized"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:minHeight="48dp"
-                    android:text="정리됨 폴더 (기본: 원본 루트/정리됨)"
-                    android:textSize="14.5sp" />
-
-                <RadioButton
-                    android:id="@+id/rbDestUsbPending"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:minHeight="48dp"
-                    android:text="Movies/USB백업대기 (휴대폰 안에 먼저 모으기 · 추천)"
-                    android:textSize="14.5sp" />
-
-                <RadioButton
-                    android:id="@+id/rbDestCustom"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:minHeight="48dp"
-                    android:text="직접 고른 폴더"
-                    android:textSize="14.5sp" />
-            </RadioGroup>
-
-            <TextView
-                android:id="@+id/destPathText"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:text="저장 위치: —"
-                android:textSize="13sp"
-                android:textStyle="bold" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:orientation="horizontal">
-
-                <Button
-                    android:id="@+id/btnPickDest"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:minHeight="50dp"
-                    android:text="📁 폴더 선택"
-                    android:textSize="13.5sp" />
-
-                <Button
-                    android:id="@+id/btnPickDestSaf"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:layout_weight="1"
-                    android:minHeight="50dp"
-                    android:text="🔌 SAF(USB OTG)"
-                    android:textSize="13.5sp" />
-            </LinearLayout>
-
-            <TextView
-                android:id="@+id/destInfoText"
-                style="@style/SmallNote"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:text="저장 위치의 남은 공간은 미리보기에서 확인해요." />
-
-            <TextView
-                style="@style/SmallNote"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:text="USB OTG 드라이브는 [SAF(USB OTG)]로 고를 수 있어요(복사 전용). 휴대폰 저장공간이 부족하면 '이동'을 고르세요 — 추가 공간 없이 즉시 옮겨요." />
-        </LinearLayout>
-
-        <!-- 5. 이동/복사 -->
+        <!-- 4. 저장 위치 (StoragePanel 이 감지된 저장소 · 외장하드 · 도움말을 그립니다) -->
+        <LinearLayout
+            android:id="@+id/storagePanelHost"
+            style="@style/CardBox" />
+<!-- 5. 이동/복사 -->
         <LinearLayout style="@style/CardBox">
 
             <TextView

@@ -31,7 +31,8 @@ data class VideoOptions(
     val prefixLocation: Boolean,
     val removeEmptyDirs: Boolean,
     val transferMode: String,      // "move" | "copy"
-    val deleteOriginal: Boolean
+    val deleteOriginal: Boolean,
+    val destSubDir: String? = null // SAF 목적지 하위 폴더 (예: "정리됨")
 )
 
 data class GroupInfo(
@@ -104,8 +105,16 @@ data class SortPreview(
     val results: List<SortTargetResult> = emptyList(),
     val totalMoves: Int = 0,
     val totalBytes: Long = 0,
-    val skippedTotal: Int = 0
-)
+    val skippedTotal: Int = 0,
+    val destTreeUri: String? = null,
+    val destLabel: String? = null,
+    val destRootPath: String? = null
+) {
+    /** 외장하드(SAF)로 복사+검증하는 모드인지 */
+    val isSafDest: Boolean get() = destTreeUri != null
+    /** 원래 폴더별로 정리(제자리 정리)인지 */
+    val isInPlace: Boolean get() = destTreeUri == null && destRootPath == null
+}
 
 /** 선택 복사에서 펼친 파일 하나 */
 data class SelectiveSourceFile(

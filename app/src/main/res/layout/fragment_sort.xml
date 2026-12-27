@@ -97,6 +97,11 @@
             </LinearLayout>
         </LinearLayout>
 
+        <!-- 저장 위치 (StoragePanel 이 감지된 저장소 · 외장하드 · 도움말을 그립니다) -->
+        <LinearLayout
+            android:id="@+id/storagePanelHost"
+            style="@style/CardBox" />
+
         <Button
             android:id="@+id/btnPreview"
             style="@style/Widget.Material3.Button.OutlinedButton"

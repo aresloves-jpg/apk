@@ -216,81 +216,11 @@
                 android:text="폴더를 체크하면 그 안의 모든 파일이 선택돼요(하위 폴더 포함). 폴더 안을 구경하려면 [열기 ›]를 누르세요. 다른 폴더로 이동해도 체크한 항목은 그대로 유지돼요." />
         </LinearLayout>
 
-        <!-- 3. 저장 위치 -->
-        <LinearLayout style="@style/CardBox">
-
-            <TextView
-                style="@style/CardTitle"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="3. 어디에 저장할까요? (USB 등)" />
-
-            <TextView
-                android:id="@+id/selDestText"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="저장 위치: (아직 고르지 않음)"
-                android:textSize="13sp"
-                android:textStyle="bold" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:orientation="horizontal">
-
-                <Button
-                    android:id="@+id/btnSelDestUsbPending"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:minHeight="48dp"
-                    android:text="내부: USB백업대기"
-                    android:textSize="12sp" />
-
-                <Button
-                    android:id="@+id/btnSelDestOrganized"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
-                    android:layout_weight="1"
-                    android:minHeight="48dp"
-                    android:text="내부: 정리됨"
-                    android:textSize="12sp" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:orientation="horizontal">
-
-                <Button
-                    android:id="@+id/btnSelPickDest"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:minHeight="48dp"
-                    android:text="📁 폴더 선택"
-                    android:textSize="12.5sp" />
-
-                <Button
-                    android:id="@+id/btnSelPickDestSaf"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
-                    android:layout_weight="1"
-                    android:minHeight="48dp"
-                    android:text="🔌 SAF(USB OTG)"
-                    android:textSize="12.5sp" />
-            </LinearLayout>
-        </LinearLayout>
-
-        <!-- 4. 추가 설정 -->
+        <!-- 3. 저장 위치 (StoragePanel 이 감지된 저장소 · 외장하드 · 도움말을 그립니다) -->
+        <LinearLayout
+            android:id="@+id/storagePanelHost"
+            style="@style/CardBox" />
+<!-- 4. 추가 설정 -->
         <LinearLayout style="@style/CardBox">
 
             <TextView

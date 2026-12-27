@@ -28,7 +28,8 @@ data class SelectiveOptions(
     val destLabel: String,
     val deleteOriginal: Boolean,
     val removeEmptyDirs: Boolean,
-    val selections: List<SelectiveSelection>
+    val selections: List<SelectiveSelection>,
+    val destSubDir: String? = null // SAF 목적지 하위 폴더 (예: "정리됨")
 )
 
 data class SelectionScan(
@@ -369,7 +370,7 @@ object SelectiveCopier {
                 if (safDest != null) {
                     reporter.setStep("다음 파일 확인 중...")
                     val outcome = safDest.copyFile(
-                        relDir = relDir,
+                        relDir = StorageLabels.joinRelDir(options.destSubDir, relDir),
                         fileName = f.name,
                         srcSize = f.size,
                         srcShaProvider = { hashSource(context, f, reporter::isCancelled) },

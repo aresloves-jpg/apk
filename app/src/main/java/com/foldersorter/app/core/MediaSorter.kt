@@ -496,7 +496,7 @@ object MediaSorter {
                     // ---- SAF 목적지 ----
                     reporter.setStep("다음 파일 확인 중...")
                     val outcome = safDest.copyFile(
-                        relDir = rec.group,
+                        relDir = StorageLabels.joinRelDir(options.destSubDir, rec.group),
                         fileName = rec.destName,
                         srcSize = rec.size,
                         srcShaProvider = { hashSource(context, rec, reporter::isCancelled) },

@@ -1,5 +1,6 @@
 package com.foldersorter.app.ui
 
+import android.app.Activity
 import android.net.Uri
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -9,9 +10,13 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.documentfile.provider.DocumentFile
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.foldersorter.app.R
+import com.foldersorter.app.core.DestinationChoice
+import com.foldersorter.app.core.Destinations
 import com.foldersorter.app.core.Fat32
 import com.foldersorter.app.core.FileUtil
 import com.foldersorter.app.core.Formatting
@@ -20,13 +25,17 @@ import com.foldersorter.app.core.LogStore
 import com.foldersorter.app.core.MediaTypes
 import com.foldersorter.app.core.Names
 import com.foldersorter.app.core.SafOps
+import com.foldersorter.app.core.SafPrefs
 import com.foldersorter.app.core.SelectedEntry
 import com.foldersorter.app.core.SelectionScan
 import com.foldersorter.app.core.SelectiveCopier
 import com.foldersorter.app.core.SelectiveOptions
 import com.foldersorter.app.core.SelectiveSelection
+import com.foldersorter.app.core.StorageDrive
+import com.foldersorter.app.core.StorageEvents
 import com.foldersorter.app.core.StorageMath
 import com.foldersorter.app.core.StorageUtil
+import com.foldersorter.app.core.StorageVolumeHelper
 import com.foldersorter.app.databinding.FragmentSelectiveBinding
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.Dispatchers
@@ -55,9 +64,9 @@ class SelectiveFragment : Fragment() {
     private var currentRelDir: String = ""
     private val safStack = ArrayList<DocLevel>()
 
-    private var selDestPath: String? = null
-    private var selDestTreeUri: String? = null
-    private var selDestLabel: String = ""
+    private var selDest: DestinationChoice? = null
+    private var storagePanel: StoragePanel? = null
+    private var pendingSafDrive: StorageDrive? = null
 
     private val selection = LinkedHashMap<String, SelItem>()
     private var currentRows: List<SelectiveRow> = emptyList()
@@ -73,15 +82,26 @@ class SelectiveFragment : Fragment() {
         }
     }
 
-    private val safDestPicker = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        if (uri != null && isAdded) {
-            val ctx = requireContext()
-            SafOps.persistPermission(ctx, uri)
-            selDestTreeUri = uri.toString()
-            selDestPath = null
-            selDestLabel = "SAF: " + SafOps.treeDisplayName(ctx, uri)
-            updateDestUi()
+    private val safDestLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+        if (!isAdded) return@registerForActivityResult
+        val ctx = requireContext()
+        val uri = res.data?.data
+        val drive = pendingSafDrive
+        pendingSafDrive = null
+        if (res.resultCode != Activity.RESULT_OK || uri == null) return@registerForActivityResult
+        val saved = SafPrefs.remember(ctx, uri)
+        if (saved == null) {
+            ctx.toast("권한을 저장하지 못했어요. 다시 시도해 주세요.")
+            return@registerForActivityResult
         }
+        val choice = Destinations.saf(
+            saved.uri,
+            null,
+            if (drive != null) Destinations.PRESET_EXT_ROOT else Destinations.PRESET_CUSTOM,
+            scanDrives()
+        )
+        chooseDest(choice)
+        ctx.toast("저장 위치로 골랐어요: ${choice.label}")
     }
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
@@ -117,16 +137,6 @@ class SelectiveFragment : Fragment() {
         binding.btnSelNone.setOnClickListener { clearSelection() }
         binding.btnSelRefresh.setOnClickListener { reloadListing() }
 
-        binding.btnSelDestUsbPending.setOnClickListener {
-            setDestFile(File(File(baseDir, "Movies"), "USB백업대기"))
-        }
-        binding.btnSelDestOrganized.setOnClickListener { setDestFile(File(baseDir, "정리됨")) }
-        binding.btnSelPickDest.setOnClickListener {
-            val start = selDestPath?.let { File(it) } ?: baseDir
-            FolderPicker.show(requireContext(), start, "저장 위치 선택") { dir -> setDestFile(dir) }
-        }
-        binding.btnSelPickDestSaf.setOnClickListener { safDestPicker.launch(null) }
-
         binding.chkSelDeleteOriginal.setOnCheckedChangeListener { _, checked ->
             binding.chkSelRemoveEmpty.isEnabled = checked
             if (!checked) binding.chkSelRemoveEmpty.isChecked = false
@@ -135,6 +145,25 @@ class SelectiveFragment : Fragment() {
         binding.chkSelRemoveEmpty.isChecked = false
 
         binding.btnSelCopy.setOnClickListener { onCopyClick() }
+
+        storagePanel = StoragePanel(
+            fragment = this,
+            host = binding.storagePanelHost,
+            currentProvider = { selDest },
+            presetsProvider = { drives, saved, persisted -> buildDestPresets(drives, saved, persisted) },
+            onChoose = { chooseDest(it) },
+            onTapInternal = { chooseDest(Destinations.file(File(baseDir, Destinations.ORGANIZED_DIR).absolutePath, Destinations.PRESET_ORGANIZED, scanDrives())) },
+            onTapExternal = { drive -> onExternalDriveTap(drive) },
+            onPickFile = { pickDestFile() },
+            onPickSaf = { drive -> launchSafPicker(drive) },
+            emptyCurrentText = "아직 저장 위치를 고르지 않았어요. USB·외장하드를 고르세요."
+        )
+
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                StorageEvents.version.collect { storagePanel?.refresh() }
+            }
+        }
 
         jobBinder = JobPanelBinder(this, binding.root, setOf("selective")) { st ->
             val text = buildString {
@@ -149,14 +178,16 @@ class SelectiveFragment : Fragment() {
         }
         jobBinder?.start()
 
-        val pending = File(File(baseDir, "Movies"), "USB백업대기")
+        val pending = File(File(baseDir, "Movies"), Destinations.USB_PENDING_DIR)
         val startRoot = if (pending.isDirectory) pending else baseDir
         setFileRoot(startRoot)
         updateDestUi()
+        storagePanel?.refresh()
     }
 
     override fun onDestroyView() {
         super.onDestroyView()
+        storagePanel = null
         _binding = null
     }
 
@@ -437,17 +468,75 @@ class SelectiveFragment : Fragment() {
     //  저장 위치
     // ------------------------------------------------------------------
 
-    private fun setDestFile(dir: File) {
-        selDestPath = dir.absolutePath
-        selDestTreeUri = null
-        selDestLabel = dir.absolutePath
+    private fun scanDrives(): List<StorageDrive> = try {
+        StorageVolumeHelper.scan(requireContext())
+    } catch (_: Exception) {
+        emptyList()
+    }
+
+    private fun chooseDest(choice: DestinationChoice) {
+        selDest = choice
         updateDestUi()
     }
 
+    private fun pickDestFile() {
+        val start = selDest?.let { Destinations.filePathOf(it) } ?: baseDir
+        FolderPicker.show(requireContext(), start, "저장 위치 선택") { dir ->
+            chooseDest(Destinations.file(dir.absolutePath, Destinations.PRESET_CUSTOM, scanDrives()))
+        }
+    }
+
+    private fun launchSafPicker(drive: StorageDrive?) {
+        pendingSafDrive = drive
+        try {
+            safDestLauncher.launch(StorageVolumeHelper.openTreeIntent(requireContext(), drive))
+        } catch (_: Exception) {
+            pendingSafDrive = null
+            requireContext().toast("폴더 선택 화면을 열 수 없어요.")
+        }
+    }
+
+    private fun onExternalDriveTap(drive: StorageDrive) {
+        if (!isAdded) return
+        val ctx = requireContext()
+        if (!drive.mounted) {
+            ctx.toast("연결 안 됨 상태예요. 케이블을 확인하고 [외장하드 다시 찾기]를 눌러 주세요.")
+            return
+        }
+        val saved = SafPrefs.findForVolume(ctx, drive.volumeId)
+        if (saved != null && SafPrefs.hasPersisted(ctx, saved.uri)) {
+            val choice = Destinations.saf(saved.uri, null, Destinations.PRESET_EXT_ROOT, scanDrives())
+            chooseDest(choice)
+            ctx.toast("${drive.name}을(를) 저장 위치로 골랐어요.")
+        } else {
+            launchSafPicker(drive)
+        }
+    }
+
+    private fun buildDestPresets(
+        drives: List<StorageDrive>,
+        saved: List<SafPrefs.SavedTree>,
+        persisted: Set<String>
+    ): List<StoragePanel.QuickPreset> {
+        val out = ArrayList<StoragePanel.QuickPreset>()
+        val pending = Destinations.file(
+            File(File(baseDir, "Movies"), Destinations.USB_PENDING_DIR).absolutePath,
+            Destinations.PRESET_USB_PENDING,
+            drives
+        )
+        out.add(StoragePanel.QuickPreset("내장 · USB백업대기", Destinations.same(selDest, pending)) { chooseDest(pending) })
+        val organized = Destinations.file(File(baseDir, Destinations.ORGANIZED_DIR).absolutePath, Destinations.PRESET_ORGANIZED, drives)
+        out.add(StoragePanel.QuickPreset("내장 · 정리됨", Destinations.same(selDest, organized)) { chooseDest(organized) })
+        StoragePanel.addExternalPresets(out, selDest, drives, saved, persisted) { chooseDest(it) }
+        return out
+    }
+
     private fun destInvalidReason(): String? {
-        val dPath = selDestPath
-        val dTree = selDestTreeUri
-        if (dPath == null && dTree == null) return "저장 위치를 골라 주세요."
+        val d = selDest
+        if (d == null) return "저장 위치를 골라 주세요."
+        val dPath = if (d.kind == Destinations.KIND_FILE) d.path else null
+        val dTree = if (d.kind == Destinations.KIND_SAF) d.treeUri else null
+        if (d.kind == Destinations.KIND_INPLACE) return "이 탭에서는 저장 위치를 골라 주세요."
         val rootPath = fileRoot?.absolutePath
         if (rootPath != null && dPath != null) {
             if (Names.isWithin(dPath, rootPath)) {
@@ -464,16 +553,7 @@ class SelectiveFragment : Fragment() {
     }
 
     private fun updateDestUi() {
-        val b = _binding ?: return
-        val dPath = selDestPath
-        val dTree = selDestTreeUri
-        val reason = destInvalidReason()
-        val base = when {
-            dTree != null -> "저장 위치(SAF): $selDestLabel"
-            dPath != null -> "저장 위치: $dPath"
-            else -> "저장 위치: (아직 고르지 않음 — 원본 폴더 밖의 USB/폴더를 골라 주세요)"
-        }
-        b.selDestText.text = if ((dPath != null || dTree != null) && reason != null) "$base\n⚠️ $reason" else base
+        storagePanel?.refresh()
     }
 
     // ------------------------------------------------------------------
@@ -502,7 +582,8 @@ class SelectiveFragment : Fragment() {
             return
         }
         val ctx = requireContext()
-        val needsPermission = safRootTreeUri == null || selDestTreeUri == null
+        val d = selDest ?: return
+        val needsPermission = safRootTreeUri == null || d.kind == Destinations.KIND_FILE
         if (needsPermission && !StorageUtil.hasAllFilesAccess(ctx)) {
             showSelResult("모든 파일 접근 권한이 필요해요.\n맨 위의 [모든 파일 접근 허용 설정 열기]를 눌러 허용해 주세요.")
             return
@@ -512,9 +593,9 @@ class SelectiveFragment : Fragment() {
         val opts = SelectiveOptions(
             sourceRootPath = fileRoot?.absolutePath,
             sourceRootTreeUri = safRootTreeUri,
-            destPath = selDestPath,
-            destTreeUri = selDestTreeUri,
-            destLabel = selDestLabel,
+            destPath = if (d.kind == Destinations.KIND_FILE) d.path else null,
+            destTreeUri = if (d.kind == Destinations.KIND_SAF) d.treeUri else null,
+            destLabel = d.label,
             deleteOriginal = deleteOriginal,
             removeEmptyDirs = removeEmpty,
             selections = selection.values.map { item ->
@@ -528,7 +609,8 @@ class SelectiveFragment : Fragment() {
                     filePath = item.file?.absolutePath,
                     docUri = item.doc?.uri?.toString()
                 )
-            }
+            },
+            destSubDir = if (d.kind == Destinations.KIND_SAF) d.subDir else null
         )
         val b = _binding ?: return
         b.btnSelCopy.isEnabled = false
