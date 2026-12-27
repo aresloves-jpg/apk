@@ -322,7 +322,7 @@ class MediaFragment : Fragment() {
             Destinations.PRESET_USB_PENDING,
             drives
         )
-        out.add(StoragePanel.QuickPreset("내장 · USB백업대기", Destinations.same(cur, pending)) { chooseDest(pending) })
+        out.add(StoragePanel.QuickPreset("내장 · Movies/USB백업대기", Destinations.same(cur, pending)) { chooseDest(pending) })
         val organized = organizedDestChoice()
         out.add(StoragePanel.QuickPreset("내장 · 정리됨", Destinations.same(cur, organized)) { chooseDest(organized) })
         StoragePanel.addExternalPresets(out, cur, drives, saved, persisted) { chooseDest(it) }

@@ -524,7 +524,7 @@ class SelectiveFragment : Fragment() {
             Destinations.PRESET_USB_PENDING,
             drives
         )
-        out.add(StoragePanel.QuickPreset("내장 · USB백업대기", Destinations.same(selDest, pending)) { chooseDest(pending) })
+        out.add(StoragePanel.QuickPreset("내장 · Movies/USB백업대기", Destinations.same(selDest, pending)) { chooseDest(pending) })
         val organized = Destinations.file(File(baseDir, Destinations.ORGANIZED_DIR).absolutePath, Destinations.PRESET_ORGANIZED, drives)
         out.add(StoragePanel.QuickPreset("내장 · 정리됨", Destinations.same(selDest, organized)) { chooseDest(organized) })
         StoragePanel.addExternalPresets(out, selDest, drives, saved, persisted) { chooseDest(it) }
